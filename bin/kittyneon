@@ -161,6 +161,19 @@ def build_palette(h1, h2, hb, mode, tint=True, style=None):
              blue=harm(205, ha, hm, tl, ts), red=harm(350, ha, hm, tl, ts),
              yellow=harm(55, ha, hm, tl - (0.08 if mode == "light" else 0), ts),
              green=harm(150, ha, hm, tl, ts), purple=fromhls(ha + 0.08, tl, ts))
+    seq = FF_HARMONY.get(sname)
+    if seq:
+        # Rainbow / Fruit Salad: base colors + second accent from the harmony sequence (same S/L family);
+        # each base color takes the nearest free harmony hue so red stays reddish, green greenish, …
+        hues = [(ha + o) % 1 for o in seq[1:]]
+        hl, hsat = (st["l"][m], min(max(st["s"][m], 0.55), 0.9))
+        for key, deg in (("red", 350), ("yellow", 55), ("green", 150), ("blue", 205)):
+            tgt = deg / 360
+            best = min(hues, key=lambda x: min(abs(x - tgt), 1 - abs(x - tgt)))
+            hues.remove(best)
+            p[key] = fromhls(best, tl if key != "yellow" or mode == "dark" else tl - 0.08, hsat)
+        p["accent2"] = fromhls(hues.pop(0), st["l2"][m], hsat)
+        p["purple"] = fromhls(hues.pop(0) if hues else ha + 0.08, tl, hsat)
     return p
 
 def harm(deg, h_acc, amount=0.15, l=0.58, s=1.0):
@@ -512,7 +525,10 @@ def t_plasma_widgets(p):
 panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
   if (w.type=="org.kde.plasma.kickoff"){{ w.currentConfigGroup=["General"]; w.writeConfig("icon", {json.dumps(ico)}); }}
 }});}});"""
-    bars = json.dumps({"enabled": True, "sourceType": 2, "list": [p["accent"], p["accentSoft"], p["accent2"], light(p["accent2"], 0.15)],
+    blist = [p["accent"], p["accentSoft"], p["accent2"], light(p["accent2"], 0.15)]
+    if p.get("style") in FF_HARMONY:
+        blist = [p["accent"], p["yellow"], p["green"], p["accent2"], p["blue"], p["purple"]]
+    bars = json.dumps({"enabled": True, "sourceType": 2, "list": blist,
                        "smoothGradient": True, "colorsOrientation": 1, "alpha": 0.85})
     js += f"""
 desktops().forEach(function(d){{ d.widgets().forEach(function(w){{
