@@ -916,7 +916,7 @@ d.widgets().forEach(function(w){{ if (w.type=="{t}") {{ if ({str(not on).lower()
   var v = d.addWidget("luisbocanegra.audio.visualizer", side=="left" ? 0 : g.width-256, vy, 256, vh); if (!v) return;
   v.currentConfigGroup=["General"];
   var o = {orientation: side=="left"?2:3, visualizerStyle:2, barCount:32, barWidth:6, barGap:6, blockHeight:4, desktopWidgetBg:0,
-           hideWhenIdle:true, disableLeftClick:true, hideToolTip:true, pauseOnFullScreenWindow:true, pauseOnMaximizedWindow:true};
+           hideWhenIdle:true, disableLeftClick:true, hideToolTip:true, pauseOnFullScreenWindow:true, pauseOnMaximizedWindow:true, framerate:30};
   for (var k in o) v.writeConfig(k, o[k]);
 }); }"""
     elif on and name == "sysinfo":
@@ -1049,7 +1049,10 @@ def main():
     if cmd not in ("status",):
         try:
             os.makedirs(DATA, exist_ok=True)
-            with open(f"{DATA}/kittyneon.log", "a") as lf:
+            lp = f"{DATA}/kittyneon.log"
+            if os.path.exists(lp) and os.path.getsize(lp) > 64000:
+                open(lp, "w").writelines(open(lp).readlines()[-400:])
+            with open(lp, "a") as lf:
                 lf.write(f"{time.strftime('%H:%M:%S')} {cmd} {' '.join(args)}\n")
         except Exception:
             pass

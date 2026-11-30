@@ -35,6 +35,9 @@ if (@WANT_PANEL@) {
         m.writeConfig("albumCoverRadius", 6);
         m.writeConfig("showWhenNoMedia", true);
         m.writeConfig("noMediaText", "Nothing playing");
+        // scroll the title only on mouse-over: constant scrolling costs ~15 % of a CPU core
+        m.writeConfig("textScrollingBehaviour", 1);
+        m.writeConfig("pauseTextScrollingWhileMediaIsNotPlaying", true);
     }
     p.addWidget("org.kde.plasma.panelspacer");
 
@@ -104,5 +107,6 @@ if (@WANT_DESKTOP@) {
         v.writeConfig("hideToolTip", true);
         v.writeConfig("pauseOnFullScreenWindow", true);
         v.writeConfig("pauseOnMaximizedWindow", true);
+        v.writeConfig("framerate", 30);   // half the CPU of the default 60 fps
     });
 }
