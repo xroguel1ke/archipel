@@ -183,6 +183,8 @@ if (( OPT_STYLE )) && installed klassy; then
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Klassy
     K=(--file klassy/klassyrc)
     kwriteconfig6 "${K[@]}" --group Windeco --key WindowCornerRadius 12
+    # no colored window outline when hovering the title bar buttons
+    kwriteconfig6 "${K[@]}" --group Windeco --key ColorizeWindowOutlineWithButton false
     for s in TitleBarOpacityActive TitleBarOpacityInactive; do kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key $s 70; done
     kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key BlurTransparentTitleBars true
     kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key ApplyOpacityToHeader true
