@@ -355,6 +355,7 @@ PlasmoidItem {
                     }
                     PC3.Switch {
                         text: "Colors from wallpaper"
+                        PC3.ToolTip { text: "Off: the fixed Kitty Neon palette, independent of the wallpaper" }
                         checked: root.st.auto
                         enabled: !root.busy
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
@@ -365,28 +366,6 @@ PlasmoidItem {
                         enabled: !root.busy && root.st.auto
                         onToggled: root.exec(root.cli + " tint " + (checked ? "on" : "off"))
                         PC3.ToolTip { text: "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream." }
-                    }
-                    Repeater {
-                        model: root.st.palettes
-                        delegate: PC3.ToolButton {
-                            required property var modelData
-                            checkable: true
-                            checked: !root.st.auto && root.st.palette === modelData.id
-                            enabled: !root.busy
-                            PC3.ToolTip { text: "Fixed palette: " + modelData.name }
-                            contentItem: Row {
-                                spacing: 3
-                                Repeater {
-                                    model: modelData.colors
-                                    Rectangle {
-                                        required property var modelData
-                                        width: 12; height: 12; radius: 6; color: modelData
-                                        border.width: 1; border.color: Qt.rgba(0.5, 0.5, 0.5, 0.4)
-                                    }
-                                }
-                            }
-                            onClicked: root.exec(root.cli + " apply " + modelData.id)
-                        }
                     }
                     PC3.ToolButton {
                         icon.name: "configure"
