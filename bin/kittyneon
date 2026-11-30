@@ -809,11 +809,17 @@ def t_fastfetch(p):
 def logo_svg(tpl, p):
     """CachyOS logo in the accent family with clear facet contrast (light / mid / dark tones)."""
     h, l, s_ = hls(p["accent"])
+    dots = p["accent2"]
+    if p.get("style") in ("rainbow", "fruitsalad") and p.get("hues"):
+        # random-ish styles: logo stays with the wallpaper's own hues
+        h = p["hues"][0]
+        _, l2, s2 = hls(p["accent2"])
+        dots = fromhls(p["hues"][1], l2, s2)
     body = fromhls(h, min(max(l, 0.45), 0.60), min(s_, 0.90))
     hi = fromhls(h, min(l + 0.22, 0.86), min(s_, 0.75))
     shade = fromhls(h, max(l - 0.24, 0.22), min(s_, 0.85))
     return (tpl.replace("@PURPLE@", body).replace("@ACCENT@", hi)
-               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", shade))
+               .replace("@ACCENT2@", dots).replace("@BLUE@", shade))
 
 TARGETS = [("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("KDE", t_kde), ("Icons", t_icons), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam)]
 
