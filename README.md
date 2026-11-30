@@ -33,7 +33,8 @@ packages it installed.
 |---|---|---|
 | `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | live preview with ← → , Enter applies, Esc cancels |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
-| Desktop widgets (system info, clock, audio visualizers) | yes | |
+| Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget` |
+| Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
 | Generated wallpapers (city / synthwave, light + dark) | yes | drop your own into `~/Pictures/Wallpapers` |
 | Klassy decoration + Darkly app style | yes | AUR |
 | Reversal icons with accent-matched folder colors | yes | tray icons recolorable (readable in light mode) |
@@ -52,6 +53,8 @@ kittyneon wallpaper ~/Pictures/Wallpapers/day-city-rosa.png   # set wallpaper (+
 kittyneon auto on|off        # colors from the wallpaper, or the fixed Kitty Neon palette
 kittyneon tint on|off        # surfaces lightly tinted (Material-like) or neutral grey/cream
 kittyneon apply              # re-apply the current state
+kittyneon widget visualizer off   # desktop widgets: visualizer, sysinfo, clock
+kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyneon weather Hamburg`
 ```
 
 ## Manual steps (the installer reminds you)
@@ -66,10 +69,12 @@ kittyneon apply              # re-apply the current state
 ## Security notes
 
 - *Spotify debug port* (opt-in): any program on your PC could control Spotify through it.
+- *Weather 'auto'*: GeoClue asks beacondb.net for your position (nearby Wi-Fi networks / IP). Choose a city to avoid that.
 - *Millennium* injects into the Steam client. On multi-user PCs the installer can limit it to your user.
 
 ## Credits
 
 Klassy, Darkly, Panel Colorizer, Kurve, PlasMusic Toolbar, Reversal icons, Spicetify,
-Midnight Discord theme (refact0r), Millennium, Adwaita for Steam (tkashkin), Google Fonts (Orbitron …).
-All third-party parts are downloaded from their upstream sources during installation.
+Midnight Discord theme (refact0r), Millennium, Adwaita for Steam (tkashkin), Fluent-kde dialog frame (vinceliuice, GPL-3.0),
+Open-Meteo weather, GeoClue/BeaconDB, Google Fonts (Orbitron …).
+Third-party parts are downloaded from their upstream sources during installation, except the modified Fluent-kde dialog frame in `share/plasma-style` (GPL-3.0).

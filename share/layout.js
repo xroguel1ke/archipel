@@ -86,7 +86,7 @@ if (@WANT_DESKTOP@) {
              "kittyneon.sysinfo", "luisbocanegra.audio.visualizer"].indexOf(w.type) >= 0) w.remove();
     });
     d.addWidget("kittyneon.sysinfo", 32, 32, 340, 112);
-    d.addWidget("kittyneon.clock", Math.round(g.width / 2 - 300), 26, 600, 150);
+    d.addWidget("kittyneon.clock", Math.round(g.width / 2 - 300), 22, 600, 190);
     var vh = 388, vy = Math.round((g.height - 60) / 2 - vh / 2);
     ["left", "right"].forEach(function (side) {
         var v = d.addWidget("luisbocanegra.audio.visualizer", side == "left" ? 0 : g.width - 256, vy, 256, vh);
@@ -100,5 +100,9 @@ if (@WANT_DESKTOP@) {
         v.writeConfig("blockHeight", 4);
         v.writeConfig("desktopWidgetBg", 0);
         v.writeConfig("hideWhenIdle", true);
+        v.writeConfig("disableLeftClick", true);
+        v.writeConfig("hideToolTip", true);
+        v.writeConfig("pauseOnFullScreenWindow", true);
+        v.writeConfig("pauseOnMaximizedWindow", true);
     });
 }

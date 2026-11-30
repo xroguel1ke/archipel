@@ -77,6 +77,10 @@ if (( OPT_STEAM )); then
     fi
 fi
 OPT_CLAUDE=0; [[ -d "$HOME/.claude" ]] && ask CLAUDE "Set Claude Code to the 'dark-ansi' theme (follows the terminal colors)?" y
+echo "  ${c_dim}Weather under the desktop clock: 'auto' finds your location via GeoClue + BeaconDB (sends nearby"
+echo "  Wi-Fi networks / your IP to beacondb.net), or enter a fixed city (only the city name is looked up).${c_off}"
+WEATHER="auto"
+if (( ! DEFAULTS )); then read -r -p "  Weather location – 'auto', a city name, or 'off' [auto]: " WEATHER; WEATHER="${WEATHER:-auto}"; fi
 ask AUTOSTART "Re-apply the theme after every login (recommended)?" y
 
 # ---------------------------------------------------------------- backup
@@ -98,7 +102,7 @@ PATHS=(
   .local/share/plasma/plasmoids/kittyneon.clock .local/share/fonts/kitty-neon
   .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
   .local/share/Steam/millennium/themes/Adwaita-for-Steam
-  .cache/kittyneon .config/cava .config/dconf/user
+  .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
 )
 if [[ ! -f "$STATE/backup.tar" ]]; then
     : > "$STATE/existed.txt"; : > "$STATE/missing.txt"
@@ -134,6 +138,7 @@ pkg_aur() {
 
 echo; say "Installing packages (you may be asked for your password)"
 pkg_repo python python-pillow python-websockets librsvg imagemagick xdg-user-dirs cava ttf-jetbrains-mono-nerd git
+[[ "$WEATHER" == auto ]] && pkg_repo geoclue
 pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma6-applets-kurve-git
 (( OPT_STYLE ))     && pkg_aur klassy darkly
 # the repo package is often built for an older KWin and then never loads -> replace with the AUR build
@@ -191,7 +196,8 @@ import re, sys
 src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
 want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "70", "TitleBarOpacityInactive": "70",
-        "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false"}
+        "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
+        "WindowOutlineStyleActive": "WindowOutlineNone", "WindowOutlineStyleInactive": "WindowOutlineNone"}
 for a in ("Active", "Inactive"):
     for k in ("ShowOutlineOnHover", "ShowOutlineOnPress", "ShowCloseOutlineOnHover", "ShowCloseOutlineOnPress",
               "ShowOutlineNormally", "ShowCloseOutlineNormally"):
@@ -225,9 +231,23 @@ if (( OPT_STYLE )) && installed darkly; then
     ok "Darkly application style"
 fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
+kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
+# Plasma style: rounded, blurred flyouts (same look with and without maximized windows)
+PS="$HOME/.local/share/plasma/desktoptheme/kittyneon"; rm -rf "$PS"; mkdir -p "$PS"
+cp "$REPO/share/plasma-style/metadata.json" "$REPO/share/plasma-style/plasmarc" "$PS/"
+for sub in dialogs translucent/dialogs solid/dialogs opaque/dialogs; do
+    mkdir -p "$PS/$sub"; cp "$REPO/share/plasma-style/dialogs/background.svgz" "$PS/$sub/"; done
+[[ -d /usr/share/plasma/desktoptheme/darkly/widgets ]] && cp -r /usr/share/plasma/desktoptheme/darkly/widgets "$PS/widgets"
+rm -rf "$HOME/.cache/plasma_theme_"*.kcache "$HOME/.cache/ksvg-elements"
+plasma-apply-desktoptheme kittyneon >/dev/null 2>&1 && ok "Plasma style (rounded, blurred flyouts)"
 if (( OPT_ROUNDED )) && installed kwin-effect-rounded-corners-git; then
     kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
-    for kv in Size=12 InactiveCornerRadius=12 Inclusions=steam; do kwriteconfig6 --file kwinrc --group Round-Corners --key "${kv%%=*}" "${kv#*=}"; done
+    # Klassy already rounds decorated windows; the effect only handles Steam (draws its own frame), no outline lines
+    for kv in Size=12 InactiveCornerRadius=12 Inclusions=steam IncludeNormalWindows=false IncludeDialogs=false \
+              ActiveOutlineThickness=0 InactiveOutlineThickness=0 ActiveSecondOutlineThickness=0 InactiveSecondOutlineThickness=0 \
+              ActiveOuterOutlineThickness=0 InactiveOuterOutlineThickness=0; do
+        kwriteconfig6 --file kwinrc --group Round-Corners --key "${kv%%=*}" "${kv#*=}"; done
     "$HOME/.local/bin/kde-plugin-check" --mark >/dev/null
     ok "Rounded corners effect"
 fi
@@ -324,7 +344,7 @@ EOF
             RM=""; for h in $OTHERS; do RM+=" $h/.local/share/Steam/ubuntu12_64/libXtst.so.6 $h/.local/share/Steam/steamrt64/libXtst.so.6"; done
             printf '[Trigger]\nOperation = Install\nOperation = Upgrade\nType = Package\nTarget = millennium\n\n[Action]\nDescription = Millennium: only for %s\nWhen = PostTransaction\nExec = /usr/bin/rm -f%s\n' "$USER" "$RM" \
                 | sudo tee /etc/pacman.d/hooks/zz-kitty-neon-millennium.hook >/dev/null
-            sudo rm -f $RM; echo "/etc/pacman.d/hooks/zz-kitty-neon-millennium.hook" > "$STATE/system-files.txt"
+            sudo rm -f $RM; echo "/etc/pacman.d/hooks/zz-kitty-neon-millennium.hook" >> "$STATE/system-files.txt"
             ok "Millennium limited to $USER"
         fi
     fi
@@ -346,7 +366,7 @@ fi
 # Autostart
 mkdir -p "$HOME/.config/autostart"
 if (( OPT_AUTOSTART )); then
-    printf '[Desktop Entry]\nType=Application\nName=Kitty Neon Theme\nComment=Restores colors and wallpaper theme after login\nExec=sh -c '"'"'sleep 6; %s/.local/bin/kittyneon apply'"'"'\nX-KDE-autostart-phase=2\nNoDisplay=true\n' "$HOME" > "$HOME/.config/autostart/kittyneon.desktop"
+    printf '[Desktop Entry]\nType=Application\nName=Kitty Neon Theme\nComment=Restores colors and wallpaper theme after login\nExec=sh -c '"'"'sleep 6; KITTYNEON_LOGIN=1 %s/.local/bin/kittyneon apply'"'"'\nX-KDE-autostart-phase=2\nNoDisplay=true\n' "$HOME" > "$HOME/.config/autostart/kittyneon.desktop"
     ok "Re-apply after login"
 fi
 if (( OPT_ROUNDED || OPT_STYLE )); then
@@ -373,6 +393,19 @@ if pgrep -u "$USER" -x plasmashell >/dev/null; then
     "$HOME/.local/bin/kittyneon" apply >/dev/null 2>&1 && ok "Colors applied"
     W=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local/share/kittyneon/state.json'))).get('wallpaper',''))")
     [[ -n "$W" ]] && "$HOME/.local/bin/kittyneon" wallpaper "$W" >/dev/null 2>&1
+    if [[ "$WEATHER" == off ]]; then "$HOME/.local/bin/kittyneon" weather off >/dev/null 2>&1
+    elif [[ "$WEATHER" == auto ]]; then
+        if [[ ! -f /etc/geoclue/conf.d/90-kittyneon.conf ]]; then
+            printf '# Kitty Neon: location for the weather line\n[wifi]\nenable=true\nurl=https://api.beacondb.net/v1/geolocate\nsubmit-data=false\n\n[where-am-i]\nallowed=true\nsystem=false\nusers=\n' \
+                | sudo tee /etc/geoclue/conf.d/90-kittyneon.conf >/dev/null && echo "/etc/geoclue/conf.d/90-kittyneon.conf" >> "$STATE/system-files.txt"
+            sudo systemctl restart geoclue 2>/dev/null
+        fi
+        "$HOME/.local/bin/kittyneon" weather auto >/dev/null 2>&1 && ok "Weather location: automatic" \
+            || TODO+=("Weather: automatic location failed – set a city with: kittyneon weather <city>")
+    else
+        "$HOME/.local/bin/kittyneon" weather "$WEATHER" >/dev/null 2>&1 && ok "Weather location: $WEATHER" \
+            || TODO+=("Weather: city '$WEATHER' not found – set it with: kittyneon weather <city>")
+    fi
 else
     TODO+=("Log in to Plasma and run: ~/.local/bin/kittyneon apply")
 fi

@@ -19,6 +19,7 @@ PlasmoidItem {
     property bool committed: false
     property string previewPath: ""
     property bool open: false
+    property bool showSettings: false
     property double closedAt: 0
 
     // Maße wie Caelestia (launcher.wallpaperWidth 280, Nachbarn 80 %, max. 9 Karten)
@@ -112,7 +113,7 @@ PlasmoidItem {
         running: root.open
         onTriggered: {
             if (!dlg.active) dlg.requestActivate();
-            if (!search.activeFocus) search.forceActiveFocus();
+            if (!search.activeFocus && !cityField.activeFocus) search.forceActiveFocus();
         }
     }
 
@@ -178,7 +179,7 @@ PlasmoidItem {
 
             width: Math.max(Kirigami.Units.gridUnit * 30, numItems * root.itemWidth)
             readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 2 + 28
-            height: cardsHeight + 44 + root.pad
+            height: cardsHeight + 44 + root.pad + (root.showSettings ? 40 : 0)
             focus: true
 
             function step(d) {
@@ -388,6 +389,13 @@ PlasmoidItem {
                         }
                     }
                     PC3.ToolButton {
+                        icon.name: "configure"
+                        checkable: true
+                        checked: root.showSettings
+                        onToggled: root.showSettings = checked
+                        PC3.ToolTip { text: "Desktop widgets" }
+                    }
+                    PC3.ToolButton {
                         icon.name: "folder-open"
                         onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
                         PC3.ToolTip { text: "Open wallpaper folder" }
@@ -396,6 +404,38 @@ PlasmoidItem {
                         running: root.busy; visible: root.busy
                         implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth
                     }
+                }
+                RowLayout {
+                    visible: root.showSettings
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    Layout.leftMargin: root.pad
+                    Layout.rightMargin: root.pad
+                    spacing: Kirigami.Units.largeSpacing
+                    PC3.Label { text: "Desktop widgets:"; opacity: 0.7 }
+                    Repeater {
+                        model: [{ id: "visualizer", label: "Audio visualizer" },
+                                { id: "sysinfo", label: "System info" },
+                                { id: "clock", label: "Clock" }]
+                        delegate: PC3.Switch {
+                            required property var modelData
+                            text: modelData.label
+                            checked: !root.st.widgets || root.st.widgets[modelData.id] !== false
+                            enabled: !root.busy
+                            onToggled: root.exec(root.cli + " widget " + modelData.id + " " + (checked ? "on" : "off"))
+                        }
+                    }
+                    Kirigami.Separator { Layout.fillHeight: true; Layout.margins: 6 }
+                    PC3.Label { text: "Weather:"; opacity: 0.7 }
+                    PC3.TextField {
+                        id: cityField
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                        placeholderText: "auto (your location)"
+                        text: root.st.weather && root.st.weather !== "auto" ? root.st.weather : ""
+                        onAccepted: root.exec(root.cli + " weather " + (text.trim() === "" ? "auto" : root.q(text.trim())))
+                        PC3.ToolTip { text: "Empty + Enter = automatic location, or type a city and press Enter" }
+                    }
+                    Item { Layout.fillWidth: true }
                 }
             }
             Component.onCompleted: search.forceActiveFocus()

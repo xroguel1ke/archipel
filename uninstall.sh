@@ -19,6 +19,7 @@ sleep 1
 while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/missing.txt"
 while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/existed.txt"
 tar -xpf "$STATE/backup.tar" -C "$HOME"
+rm -rf "$HOME/.cache/plasma_theme_"*.kcache "$HOME/.cache/ksvg-elements"
 rm -rf "$HOME/.local/share/icons/KittyNeon-"* "$HOME/.local/share/icons/hicolor/scalable/apps/cachyos-cyber-"*.svg
 [[ -f "$STATE/vesktop-minimized.desktop.disabled" ]] && mv "$STATE/vesktop-minimized.desktop.disabled" "$HOME/.config/autostart/vesktop-minimized.desktop"
 ok "Configuration restored"

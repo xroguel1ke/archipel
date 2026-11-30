@@ -6,6 +6,8 @@
   kittyneon auto on|off|toggle  derive colors from the wallpaper
   kittyneon tint on|off|toggle  tint surfaces (Material-like) or keep them neutral
   kittyneon preview IMAGE       preview without saving   kittyneon revert   undo preview
+  kittyneon widget NAME on|off  desktop widgets: visualizer, sysinfo, clock
+  kittyneon weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
   kittyneon status              state as JSON (for the switcher)
 """
 import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, time
@@ -603,6 +605,10 @@ def set_wallpaper(path):
 
 def cmd_apply(args):
     st = load_state()
+    if not args and st.get("weather", "auto") == "auto" and os.environ.get("KITTYNEON_LOGIN"):
+        pos = locate()
+        if pos:
+            clock_location(pos[0], pos[1], "auto")
     if args:
         st["palette"], st["auto"] = args[0], False
         save_state(st)
@@ -649,6 +655,92 @@ def cmd_tint(args):
     save_state(st)
     cmd_apply([])
 
+# ---------------------------------------------------------------- Desktop-Widgets ein/aus
+WIDGETS = {"visualizer": "luisbocanegra.audio.visualizer", "sysinfo": "kittyneon.sysinfo", "clock": "kittyneon.clock"}
+
+def widget_js(name, on):
+    t = WIDGETS[name]
+    js = f"""var d = desktops()[0]; var g = screenGeometry(d.screen); var have = 0;
+d.widgets().forEach(function(w){{ if (w.type=="{t}") {{ if ({str(not on).lower()}) w.remove(); else have++; }} }});
+"""
+    if on and name == "visualizer":
+        js += """if (!have) { var vh = 388, vy = Math.round((g.height - 60) / 2 - vh / 2);
+["left","right"].forEach(function(side){
+  var v = d.addWidget("luisbocanegra.audio.visualizer", side=="left" ? 0 : g.width-256, vy, 256, vh); if (!v) return;
+  v.currentConfigGroup=["General"];
+  var o = {orientation: side=="left"?2:3, visualizerStyle:2, barCount:32, barWidth:6, barGap:6, blockHeight:4, desktopWidgetBg:0,
+           hideWhenIdle:true, disableLeftClick:true, hideToolTip:true, pauseOnFullScreenWindow:true, pauseOnMaximizedWindow:true};
+  for (var k in o) v.writeConfig(k, o[k]);
+}); }"""
+    elif on and name == "sysinfo":
+        js += 'if (!have) d.addWidget("kittyneon.sysinfo", 32, 32, 340, 112);'
+    elif on and name == "clock":
+        js += 'if (!have) d.addWidget("kittyneon.clock", Math.round(g.width/2 - 300), 26, 600, 150);'
+    return js
+
+def cmd_widget(args):
+    st = load_state()
+    w = st.setdefault("widgets", {k: True for k in WIDGETS})
+    if not args:
+        print(json.dumps(w)); return
+    name, mode = args[0], (args[1] if len(args) > 1 else "toggle")
+    if name not in WIDGETS:
+        sys.exit(f"unknown widget: {name} (choose from {', '.join(WIDGETS)})")
+    on = (not w.get(name, True)) if mode == "toggle" else (mode == "on")
+    w[name] = on
+    save_state(st)
+    plasma_script(widget_js(name, on))
+    if on:
+        cur = f"{DATA}/generated/current.json"
+        if os.path.exists(cur):
+            t_plasma_widgets(json.load(open(cur)))  # Farben für neu angelegte Visualizer
+
+def clock_location(lat, lon, name):
+    plasma_script(f'desktops().forEach(function(d){{ d.widgets().forEach(function(w){{ if (w.type=="kittyneon.clock"){{ '
+                  f'w.currentConfigGroup=["General"]; w.writeConfig("latitude", {lat}); w.writeConfig("longitude", {lon}); '
+                  f'w.writeConfig("locationName", {json.dumps(name)}); }} }}); }});')
+
+def locate():
+    """Current position via GeoClue (needs the demo agent for authorization on KDE)."""
+    demos = "/usr/lib/geoclue-2.0/demos"
+    if not os.path.exists(f"{demos}/where-am-i"):
+        return None
+    agent = subprocess.Popen([f"{demos}/agent"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        out = run(f"{demos}/where-am-i", "-t", "30", "-a", "4", timeout=40)
+        txt = (out.stdout if out else "").replace(",", ".")
+        la = re.search(r"Latitude:\s*(-?[\d.]+)", txt); lo = re.search(r"Longitude:\s*(-?[\d.]+)", txt)
+        return (float(la.group(1)), float(lo.group(1))) if la and lo else None
+    finally:
+        agent.terminate()
+
+def cmd_weather(args):
+    """kittyneon weather auto | <city> | on | off   (auto = GeoClue location, refreshed on every login)"""
+    st = load_state()
+    if not args:
+        print(json.dumps({"mode": st.get("weather", "auto")})); return
+    if args[0] in ("on", "off"):
+        plasma_script(f'desktops().forEach(function(d){{ d.widgets().forEach(function(w){{ if (w.type=="kittyneon.clock"){{ w.currentConfigGroup=["General"]; w.writeConfig("showWeather", {str(args[0]=="on").lower()}); }} }}); }});')
+        print(f"weather {args[0]}"); return
+    if args[0] == "auto":
+        st["weather"] = "auto"; save_state(st)
+        pos = locate()
+        if not pos:
+            sys.exit("location not available (GeoClue) – use: kittyneon weather <city>")
+        clock_location(pos[0], pos[1], "auto")
+        print(f"weather location: auto ({pos[0]:.2f}, {pos[1]:.2f})"); return
+    import urllib.parse, urllib.request
+    q = urllib.parse.quote(" ".join(args))
+    try:
+        hit = json.load(urllib.request.urlopen(f"https://geocoding-api.open-meteo.com/v1/search?name={q}&count=1&language=en", timeout=10))["results"][0]
+    except Exception:
+        sys.exit("city not found")
+    name = f'{hit["name"]}, {hit.get("country_code", "")}'.strip(", ")
+    st["weather"] = name; save_state(st)
+    clock_location(hit["latitude"], hit["longitude"], name)
+    print(f"weather location: {name} (manual)")
+
 def cmd_status(args):
     st = load_state()
     walls = []
@@ -658,6 +750,7 @@ def cmd_status(args):
     for f in sorted(glob.glob(f"{PALDIR}/*.json")):
         pj = json.load(open(f))
         pals.append({"id": os.path.basename(f)[:-5], "name": pj.get("name"), "colors": [pj["bg0"], pj["accent"], pj["accent2"]]})
+    st.setdefault("widgets", {k: True for k in WIDGETS})
     print(json.dumps(st | {"wallpapers": walls, "thumbs": {w: thumb(w) for w in walls}, "palettes": pals}))
 
 def thumb(path):
@@ -694,7 +787,7 @@ def main():
             return
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
-     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint}[cmd](args)
+     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather}[cmd](args)
 
 if __name__ == "__main__":
     main()

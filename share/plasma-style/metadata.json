@@ -1,0 +1,15 @@
+{
+  "KPlugin": {
+    "Id": "kittyneon",
+    "Name": "Kitty Neon",
+    "Description": "Darkly widgets with rounded, blurred flyouts that follow the color scheme",
+    "Authors": [
+      {
+        "Name": "xroguel1ke"
+      }
+    ],
+    "License": "MIT (dialog frame: GPL-3.0, from Fluent-kde by vinceliuice)",
+    "Version": "1.0"
+  },
+  "X-Plasma-API": "5.0"
+}

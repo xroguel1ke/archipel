@@ -7,8 +7,8 @@
     "backgroundColor": {
      "enabled": true,
      "sourceType": 0,
-     "custom": "#160c11",
-     "alpha": 0.9
+     "custom": "#101011",
+     "alpha": 0.97
     },
     "radius": {
      "enabled": false
@@ -25,7 +25,7 @@
     "foregroundColor": {
      "enabled": true,
      "sourceType": 0,
-     "custom": "#f8e7f1",
+     "custom": "#efeff0",
      "alpha": 1
     },
     "backgroundColor": {
@@ -39,7 +39,7 @@
     "foregroundColor": {
      "enabled": true,
      "sourceType": 0,
-     "custom": "#f8e7f1",
+     "custom": "#efeff0",
      "alpha": 1
     }
    }
@@ -50,7 +50,9 @@
     "opacity": 0,
     "shadow": false
    },
-   "fillAreaOnDeFloat": true
+   "fillAreaOnDeFloat": true,
+   "floatingDialogs": true,
+   "floatingDialogsAllowOverride": true
   }
  }
 }
