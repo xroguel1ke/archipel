@@ -24,6 +24,11 @@ rm -rf "$HOME/.local/share/icons/KittyNeon-"* "$HOME/.local/share/icons/hicolor/
 [[ -f "$STATE/vesktop-minimized.desktop.disabled" ]] && mv "$STATE/vesktop-minimized.desktop.disabled" "$HOME/.config/autostart/vesktop-minimized.desktop"
 ok "Configuration restored"
 
+# default shell
+if [[ -f "$STATE/previous-shell" ]]; then
+    PREV=$(cat "$STATE/previous-shell"); [[ -n "$PREV" ]] && sudo chsh -s "$PREV" "$USER" >/dev/null && ok "Default shell restored ($PREV)"
+fi
+
 # system files (pacman hook for Millennium)
 if [[ -f "$STATE/system-files.txt" ]]; then
     while read -r f; do [[ -n "$f" ]] && sudo rm -f "$f"; done < "$STATE/system-files.txt"; ok "System files removed"

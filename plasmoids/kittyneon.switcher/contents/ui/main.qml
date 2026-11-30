@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC3
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import org.kde.taskmanager as TaskManager
 
 PlasmoidItem {
     id: root
@@ -106,11 +107,20 @@ PlasmoidItem {
         open = false;
     }
 
+    // close when the user clicks somewhere else (another window or the desktop becomes active)
+    property double openedAt: 0
+    TaskManager.TasksModel {
+        id: tasksModel
+        onActiveTaskChanged: {
+            if (root.open && Date.now() - root.openedAt > 600) deactivateTimer.restart();
+        }
+    }
+
     Timer {
         id: deactivateTimer
         interval: 250
         onTriggered: {
-            if (dlg.active || styleBox.popup.visible || cityField.activeFocus) return;
+            if (styleBox.popup.visible || cityField.activeFocus) return;
             root.open = false;
         }
     }
@@ -122,8 +132,8 @@ PlasmoidItem {
         running: root.open
         onTriggered: {
             if (cityField.activeFocus || styleBox.popup.visible) return;
-            if (!dlg.active) dlg.requestActivate();
-            if (!full.activeFocus) full.forceActiveFocus();
+            // only keep keyboard focus inside the switcher; never re-activate it (a click outside must close it)
+            if (dlg.active && !full.activeFocus) full.forceActiveFocus();
         }
     }
 
@@ -160,13 +170,14 @@ PlasmoidItem {
         visible: root.open
         location: PlasmaCore.Types.Floating
         flags: Qt.WindowStaysOnTopHint
-        hideOnWindowDeactivate: false
-        onActiveChanged: if (!active && visible) deactivateTimer.restart()
+        // close on click outside – except while our own dropdown is open or the city field is edited
+        hideOnWindowDeactivate: !styleBox.popup.visible && !cityField.activeFocus
         readonly property rect scr: Plasmoid.containment.screenGeometry
         x: scr.x + Math.round((scr.width - width) / 2)
         y: scr.y + scr.height - height - 62
         onVisibleChanged: {
             if (visible) {
+                root.openedAt = Date.now();
                 requestActivate();
                 full.forceActiveFocus();
             } else {
@@ -393,6 +404,7 @@ PlasmoidItem {
                     }
                     PC3.ComboBox {
                         id: styleBox
+                        popup.popupType: QQC2.Popup.Window   // own window: never clipped by the switcher
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 7
                         model: root.st.styles || []
                         textRole: "label"

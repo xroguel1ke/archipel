@@ -51,6 +51,9 @@ ask ROUNDED  "Install the rounded-corners KWin effect (AUR, rebuilt automaticall
 ask KITTY    "Use the Kitty Neon kitty.conf (font, transparency, tabs)? (No = only add the color include)" y
 ask STARSHIP "Install Starship prompt with the Kitty Neon config?" y
 ask FASTFETCH "Install fastfetch with the Kitty Neon config?" y
+ask FISH "Install the fish shell setup (Starship prompt, zoxide, fzf, bat, colored autosuggestions)?" y
+OPT_DEFSHELL=0; (( OPT_FISH )) && [[ "$(getent passwd "$USER" | cut -d: -f7)" != */fish ]] && ask DEFSHELL "Make fish your default shell?" y
+ask DEFTERM "Make kitty your default terminal (Ctrl+Alt+T, 'Open terminal here')?" y
 OPT_EQUIBOP=0; OPT_DISCORD=0
 if ls -d "$HOME/.config/"{vesktop,equibop,Vencord,Equicord,legcord} >/dev/null 2>&1 || installed vesktop || installed vesktop-bin; then
     ask DISCORD "Theme your Discord client (Vesktop/Equibop/Vencord) with the live Midnight theme?" y
@@ -90,6 +93,7 @@ PATHS=(
   .config/kdeglobals .config/kwinrc .config/plasma-org.kde.plasma.desktop-appletsrc .config/plasmashellrc
   .config/plasmarc .config/kscreenlockerrc .config/kglobalshortcutsrc .config/klassy .config/darklyrc
   .config/kitty/kitty.conf .config/kitty/kittyneon-colors.conf .config/starship.toml .config/fastfetch
+  .config/fish/config.fish .config/fish/conf.d/kittyneon.fish .config/fish/fish_variables
   .config/panel-colorizer .config/spicetify .config/spotify-launcher.conf .config/millennium
   .config/vesktop/settings/settings.json .config/equibop/settings/settings.json
   .config/vesktop/themes/kittyneon.theme.css .config/equibop/themes/kittyneon.theme.css
@@ -147,6 +151,8 @@ pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma
 (( OPT_KITTY ))     && pkg_repo kitty
 (( OPT_STARSHIP ))  && pkg_repo starship
 (( OPT_FASTFETCH )) && pkg_repo fastfetch
+(( OPT_FISH ))      && pkg_repo fish starship zoxide fzf fd bat
+(( OPT_DEFTERM ))   && pkg_repo kitty
 (( OPT_EQUIBOP ))   && pkg_aur equibop-bin
 (( OPT_SPICE ))     && pkg_aur spicetify-cli
 (( OPT_STEAM ))     && pkg_aur millennium
@@ -262,8 +268,22 @@ elif [[ -f "$HOME/.config/kitty/kitty.conf" ]] && ! grep -q 'kittyneon-colors.co
     printf '\n# Kitty Neon colors\ninclude kittyneon-colors.conf\n' >> "$HOME/.config/kitty/kitty.conf"; ok "Kitty color include"
 fi
 (( OPT_STARSHIP )) && { cp "$REPO/config/starship.toml" "$HOME/.config/starship.toml"; ok "starship.toml";
-    TODO+=("Starship: add 'starship init fish | source' (fish) or 'eval \"\$(starship init bash)\"' (bash) to your shell config if it is not there yet."); }
+    (( OPT_FISH )) || TODO+=("Starship: add 'starship init fish | source' (fish) or 'eval \"\$(starship init bash)\"' (bash) to your shell config if it is not there yet."); }
 (( OPT_FASTFETCH )) && { mkdir -p "$HOME/.config/fastfetch"; cp "$REPO/config/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"; ok "fastfetch config"; }
+
+if (( OPT_FISH )); then
+    mkdir -p "$HOME/.config/fish"; cp "$REPO/config/fish/config.fish" "$HOME/.config/fish/config.fish"; ok "fish config"
+fi
+if (( OPT_DEFSHELL )); then
+    getent passwd "$USER" | cut -d: -f7 > "$STATE/previous-shell"
+    sudo chsh -s /usr/bin/fish "$USER" >/dev/null && ok "fish is now your default shell" \
+        || TODO+=("Default shell: run 'chsh -s /usr/bin/fish'")
+fi
+if (( OPT_DEFTERM )) && have kitty; then
+    kwriteconfig6 --file kdeglobals --group General --key TerminalApplication kitty
+    kwriteconfig6 --file kdeglobals --group General --key TerminalService kitty.desktop
+    ok "kitty is now the default terminal"
+fi
 
 # Discord
 discord_enable() {  # client dir name

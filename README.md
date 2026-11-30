@@ -41,6 +41,7 @@ packages it installed.
 | Rounded-corners KWin effect | yes | AUR; a login check offers a one-click rebuild after KDE updates |
 | kitty config + live colors | yes | light mode uses swapped greys so "white" text stays readable |
 | Starship + fastfetch configs | yes | palette/logo follow the theme |
+| fish shell setup (zoxide, fzf, bat, autosuggestions) | yes | syntax + fzf colors follow the theme live; optional: fish as default shell, kitty as default terminal |
 | Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | optional Equibop install |
 | Spotify via Spicetify | yes | live switching needs Spotify's debug port (opt-in, see below) |
 | Steam via Millennium + Adwaita for Steam | yes | beta software; hooks into the Steam client |
