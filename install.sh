@@ -93,7 +93,7 @@ PATHS=(
   .config/kdeglobals .config/kwinrc .config/plasma-org.kde.plasma.desktop-appletsrc .config/plasmashellrc
   .config/plasmarc .config/kscreenlockerrc .config/kglobalshortcutsrc .config/klassy .config/darklyrc
   .config/kitty/kitty.conf .config/kitty/kittyneon-colors.conf .config/starship.toml .config/fastfetch
-  .config/fish/config.fish .config/fish/conf.d/kittyneon.fish .config/fish/fish_variables
+  .config/fish/config.fish .config/fish/conf.d/kittyneon.fish .config/fish/fish_variables .config/fish/functions/fastfetch.fish
   .config/panel-colorizer .config/spicetify .config/spotify-launcher.conf .config/millennium
   .config/vesktop/settings/settings.json .config/equibop/settings/settings.json
   .config/vesktop/themes/kittyneon.theme.css .config/equibop/themes/kittyneon.theme.css
