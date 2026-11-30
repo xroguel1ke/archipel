@@ -396,10 +396,9 @@ PlasmoidItem {
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 7
                         model: root.st.styles || []
                         textRole: "label"
-                        valueRole: "id"
                         enabled: !root.busy && root.st.auto
                         currentIndex: (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon"))
-                        onActivated: root.exec(root.cli + " style " + currentValue)
+                        onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
                         PC3.ToolTip { text: "Color style: how strong the wallpaper colors are" }
                     }
                     PC3.Switch {
