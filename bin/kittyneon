@@ -510,8 +510,9 @@ def t_plasma_widgets(p):
     js = ""
     tplf = f"{DATA}/templates/cachyos-cyber.svg"
     if os.path.exists(tplf):
-        svg = (open(tplf).read().replace("@PURPLE@", p["purple"]).replace("@ACCENT@", p["accent"])
-               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", p["blue"]))
+        # logo in the accent family: body = accent (two shades), dots = second accent
+        svg = (open(tplf).read().replace("@PURPLE@", light(p["accent"], -0.10)).replace("@ACCENT@", p["accent"])
+               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", light(p["accent"], -0.25)))
         icodir = f"{HOME}/.local/share/icons/hicolor/scalable/apps"
         os.makedirs(icodir, exist_ok=True)
         h = hashlib.md5(svg.encode()).hexdigest()[:8]
