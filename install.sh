@@ -189,8 +189,10 @@ if (( OPT_STYLE )) && installed klassy; then
     kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key BlurTransparentTitleBars true
     kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key ApplyOpacityToHeader true
     for a in Active Inactive; do
-        for k in ShowOutlineOnHover ShowOutlineOnPress ShowCloseOutlineOnHover ShowCloseOutlineOnPress ShowBackgroundOnHover ShowBackgroundOnPress; do
+        for k in ShowOutlineOnHover ShowOutlineOnPress ShowCloseOutlineOnHover ShowCloseOutlineOnPress; do
             kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "$k$a" false; done
+        kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "ShowBackgroundOnHover$a" true   # subtle accent fill on hover (close: red)
+        kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "ShowBackgroundOnPress$a" true
         kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "VaryColorIcon$a" LightestHover
     done
     # Electron apps (e.g. Signal) flicker with translucent title bars
