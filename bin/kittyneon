@@ -823,7 +823,7 @@ def logo_svg(tpl, p):
 
 TARGETS = [("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("KDE", t_kde), ("Icons", t_icons), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam)]
 
-FAST = {"KDE", "Kitty", "Panel", "Widgets", "fastfetch"}  # preview: only the cheap, visible parts – the rest follows on Enter
+FAST = {"KDE", "Kitty", "Panel", "Widgets", "fastfetch", "Spotify"}  # preview: only the cheap, visible parts – the rest follows on Enter
 
 PREVIEW = False
 

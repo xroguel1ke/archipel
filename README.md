@@ -33,7 +33,7 @@ packages it installed.
 |---|---|---|
 | `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → wallpaper (live preview), ↑ ↓ color style, Enter applies, Esc clears search / closes |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
-| Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget` |
+| Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget`; visualizers pause while windows cover them |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
 | 66 wallpapers: 6 retro scenes (neon city, synth horizon, moon peaks, retro sea, orbit rise, dune planet) × 11 colors, light + dark | yes | drop your own into `~/Pictures/Wallpapers`; regenerate with `share/tools/wallgen.py` |
 | Klassy decoration + Darkly app style | yes | AUR |

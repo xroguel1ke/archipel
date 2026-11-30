@@ -105,7 +105,7 @@ PATHS=(
   .local/share/plasma/plasmoids/kittyneon.switcher .local/share/plasma/plasmoids/kittyneon.sysinfo
   .local/share/plasma/plasmoids/kittyneon.clock .local/share/fonts/kitty-neon
   .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
-  .local/share/Steam/millennium/themes/Adwaita-for-Steam
+  .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/kittyneon-vizpause
   .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
 )
 if [[ ! -f "$STATE/backup.tar" ]]; then
@@ -237,6 +237,12 @@ if (( OPT_STYLE )) && installed darkly; then
     ok "Darkly application style"
 fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+if (( OPT_DESKTOP )); then
+    # stop the audio visualizers while windows cover them (saves CPU)
+    mkdir -p "$HOME/.local/share/kwin/scripts"; rm -rf "$HOME/.local/share/kwin/scripts/kittyneon-vizpause"
+    cp -r "$REPO/share/kwin/kittyneon-vizpause" "$HOME/.local/share/kwin/scripts/"
+    kwriteconfig6 --file kwinrc --group Plugins --key kittyneon-vizpauseEnabled true
+fi
 kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
 kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
 # Plasma style: rounded, blurred flyouts (same look with and without maximized windows)
