@@ -1023,7 +1023,16 @@ def cmd_status(args):
         pals.append({"id": os.path.basename(f)[:-5], "name": pj.get("name"), "colors": [pj["bg0"], pj["accent"], pj["accent2"]]})
     st.setdefault("widgets", {k: True for k in WIDGETS})
     st.setdefault("style", DEFAULT_STYLE)
-    print(json.dumps(st | {"styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": {w: thumb(w) for w in walls}, "palettes": pals}))
+    thumbs = {w: thumb(w) for w in walls}
+    # drop cached thumbnails of wallpapers that no longer exist
+    keep = set(thumbs.values())
+    for f in glob.glob(f"{HOME}/.cache/kittyneon/thumbs/*.jpg"):
+        if f not in keep:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+    print(json.dumps(st | {"styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": thumbs, "palettes": pals}))
 
 def thumb(path):
     """Kleines Vorschaubild (640 px JPEG) im Cache, damit der Switcher flüssig bleibt."""
