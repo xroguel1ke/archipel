@@ -44,7 +44,7 @@ AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
 echo; say "Choose what to install (Enter = default)"
 ask PANEL    "Replace your panels with the Kitty Neon island panel? (pinned apps are kept)" y
 ask DESKTOP  "Add the desktop widgets (system info, clock, audio visualizers)?" y
-ask WALLS    "Generate the Kitty Neon wallpapers (light + dark) into your Pictures/Wallpapers folder?" y
+ask WALLS    "Copy the 66 Kitty Neon wallpapers (6 scenes x 11 colors, light + dark) to your Pictures/Wallpapers folder?" y
 ask STYLE    "Install the Klassy window decoration + Darkly application style (AUR)?" y
 ask ICONS    "Install the Reversal icon theme with wallpaper-matched folder colors?" y
 ask ROUNDED  "Install the rounded-corners KWin effect (AUR, rebuilt automatically after KDE updates)?" y
@@ -184,7 +184,7 @@ for u in "orbitron/Orbitron%5Bwght%5D.ttf" "audiowide/Audiowide-Regular.ttf" "ox
 done
 fc-cache -f "$FD" >/dev/null; ok "Fonts (Orbitron & co.)"
 
-(( OPT_WALLS )) && { python3 -I "$DATA/tools/wallgen.py" "$WALLDIR" >/dev/null && ok "Wallpapers in $WALLDIR"; }
+(( OPT_WALLS )) && { cp -n "$REPO/wallpapers/"*.jpg "$WALLDIR/" && ok "66 wallpapers in $WALLDIR"; }
 (( OPT_ICONS )) && { python3 -I "$DATA/tools/make-icons.py" && ok "Icon theme"; }
 
 # ---------------------------------------------------------------- KDE look
@@ -398,7 +398,7 @@ fi
 echo; say "Applying the theme"
 [[ -f "$DATA/state.json" ]] || python3 - "$WALLDIR" <<'EOF'
 import json, os, sys, glob
-walls = sorted(glob.glob(sys.argv[1] + "/neon-city-pink.png")) or sorted(glob.glob(sys.argv[1] + "/*.png"))
+walls = sorted(glob.glob(sys.argv[1] + "/neon-city-pink.jpg")) or sorted(glob.glob(sys.argv[1] + "/*.[jp][pn]g"))
 json.dump({"auto": True, "tint": True, "palette": "kittyneon", "wallpaper": walls[0] if walls else ""},
           open(os.path.expanduser("~/.local/share/kittyneon/state.json"), "w"), indent=1)
 EOF

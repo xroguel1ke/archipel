@@ -35,7 +35,7 @@ packages it installed.
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
 | Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget` |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
-| Generated wallpapers (city / synthwave, light + dark) | yes | drop your own into `~/Pictures/Wallpapers` |
+| 66 wallpapers: 6 retro scenes (neon city, synth horizon, moon peaks, retro sea, neon tunnel, dune planet) × 11 colors, light + dark | yes | drop your own into `~/Pictures/Wallpapers`; regenerate with `share/tools/wallgen.py` |
 | Klassy decoration + Darkly app style | yes | AUR |
 | Reversal icons with accent-matched folder colors | yes | tray icons recolorable (readable in light mode) |
 | Rounded-corners KWin effect | yes | AUR; a login check offers a one-click rebuild after KDE updates |

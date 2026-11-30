@@ -120,7 +120,7 @@ PlasmoidItem {
         id: deactivateTimer
         interval: 250
         onTriggered: {
-            if (styleBox.popup.visible || cityField.activeFocus) return;
+            if (cityField.activeFocus || hover.hovered) return;
             root.open = false;
         }
     }
@@ -131,7 +131,7 @@ PlasmoidItem {
         repeat: true
         running: root.open
         onTriggered: {
-            if (cityField.activeFocus || styleBox.popup.visible) return;
+            if (cityField.activeFocus || false) return;
             // only keep keyboard focus inside the switcher; never re-activate it (a click outside must close it)
             if (dlg.active && !full.activeFocus) full.forceActiveFocus();
         }
@@ -171,7 +171,7 @@ PlasmoidItem {
         location: PlasmaCore.Types.Floating
         flags: Qt.WindowStaysOnTopHint
         // close on click outside – except while our own dropdown is open or the city field is edited
-        hideOnWindowDeactivate: !styleBox.popup.visible && !cityField.activeFocus
+        hideOnWindowDeactivate: false
         readonly property rect scr: Plasmoid.containment.screenGeometry
         x: scr.x + Math.round((scr.width - width) / 2)
         y: scr.y + scr.height - height - 62
@@ -202,6 +202,7 @@ PlasmoidItem {
             readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 3 + 40
             height: col.implicitHeight
             focus: true
+            HoverHandler { id: hover }
 
             function step(d) {
                 view.moved = true;
@@ -402,16 +403,27 @@ PlasmoidItem {
                         enabled: !root.busy
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
                     }
-                    PC3.ComboBox {
+                    // style chooser without a popup window: ‹ Neon ›
+                    RowLayout {
                         id: styleBox
-                        popup.popupType: QQC2.Popup.Window   // own window: never clipped by the switcher
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                        model: root.st.styles || []
-                        textRole: "label"
+                        spacing: 0
                         enabled: !root.busy && root.st.auto
-                        currentIndex: (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon"))
-                        onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
-                        PC3.ToolTip { text: "Color style: how strong the wallpaper colors are" }
+                        opacity: enabled ? 1 : 0.5
+                        readonly property var list: root.st.styles || []
+                        readonly property int idx: Math.max(0, list.findIndex(s => s.id === (root.st.style || "neon")))
+                        function go(d) {
+                            if (!list.length) return;
+                            const it = list[(idx + d + list.length) % list.length];
+                            root.exec(root.cli + " style " + it.id);
+                        }
+                        PC3.ToolButton { icon.name: "go-previous"; onClicked: styleBox.go(-1); PC3.ToolTip { text: "Previous color style" } }
+                        PC3.Label {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                            horizontalAlignment: Text.AlignHCenter
+                            text: styleBox.list.length ? styleBox.list[styleBox.idx].label : ""
+                            font.weight: Font.DemiBold
+                        }
+                        PC3.ToolButton { icon.name: "go-next"; onClicked: styleBox.go(1); PC3.ToolTip { text: "Next color style" } }
                     }
                     PC3.Switch {
                         text: "Tint surfaces"
