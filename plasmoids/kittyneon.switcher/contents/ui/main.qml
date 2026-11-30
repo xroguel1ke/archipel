@@ -71,6 +71,7 @@ PlasmoidItem {
                     if (JSON.stringify(d.wallpapers) !== JSON.stringify(root.walls)) root.walls = d.wallpapers;
                     root.thumbs = d.thumbs || {};
                     root.st = d;
+                    if (!styleTimer.running) root.pendingStyle = -1;
                 } catch (e) { console.warn(e); }
             } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert")) {
                 // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern
@@ -92,6 +93,24 @@ PlasmoidItem {
             previewTimer.stop();
             if (previewed && !committed) runner.connectSource(cli + " revert");
             previewed = false;
+        }
+    }
+
+    // ↑ / ↓: cycle the color style; applied after a short pause so quick presses don't queue up
+    property int pendingStyle: -1
+    function styleStep(d) {
+        const list = st.styles || [];
+        if (!list.length || !st.auto) return;
+        const cur = pendingStyle >= 0 ? pendingStyle : Math.max(0, list.findIndex(s => s.id === (st.style || "neon")));
+        pendingStyle = (cur + d + list.length) % list.length;
+        styleTimer.restart();
+    }
+    Timer {
+        id: styleTimer
+        interval: 450
+        onTriggered: {
+            const it = (root.st.styles || [])[root.pendingStyle];
+            if (it) root.exec(root.cli + " style " + it.id);
         }
     }
 
@@ -224,6 +243,8 @@ PlasmoidItem {
 
             Keys.onLeftPressed: step(-1)
             Keys.onRightPressed: step(1)
+            Keys.onUpPressed: root.styleStep(-1)
+            Keys.onDownPressed: root.styleStep(1)
             Keys.onReturnPressed: view.applyCurrent()
             Keys.onEnterPressed: view.applyCurrent()
             Keys.onEscapePressed: { if (root.filter !== "") setFilter(""); else root.open = false; }
@@ -392,7 +413,7 @@ PlasmoidItem {
                         PC3.Label {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.filter === ""
-                            text: "Type to search · ← → preview · Enter apply · Esc close"
+                            text: "Type to search · ← → wallpaper · ↑ ↓ color style · Enter apply · Esc close"
                             opacity: 0.45
                         }
                         Rectangle {
@@ -425,7 +446,7 @@ PlasmoidItem {
                         model: root.st.styles || []
                         textRole: "label"
                         enabled: !root.busy && root.st.auto
-                        currentIndex: Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
+                        currentIndex: root.pendingStyle >= 0 ? root.pendingStyle : Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
                         onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
                         PC3.ToolTip { text: "Color style" }
                     }
