@@ -120,7 +120,7 @@ PlasmoidItem {
         id: deactivateTimer
         interval: 250
         onTriggered: {
-            if (cityField.activeFocus || hover.hovered) return;
+            if (cityField.activeFocus || hover.hovered || styleBox.popup.visible) return;
             root.open = false;
         }
     }
@@ -139,7 +139,7 @@ PlasmoidItem {
 
     Timer {
         id: previewTimer
-        interval: 550
+        interval: 700
         onTriggered: {
             if (root.previewPath === "") return;
             if (root.previewPath === root.st.wallpaper && !root.previewed) return;
@@ -403,27 +403,16 @@ PlasmoidItem {
                         enabled: !root.busy
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
                     }
-                    // style chooser without a popup window: ‹ Neon ›
-                    RowLayout {
+                    PC3.ComboBox {
                         id: styleBox
-                        spacing: 0
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 8
+                        popup.popupType: QQC2.Popup.Window   // own window: never clipped by the switcher
+                        model: root.st.styles || []
+                        textRole: "label"
                         enabled: !root.busy && root.st.auto
-                        opacity: enabled ? 1 : 0.5
-                        readonly property var list: root.st.styles || []
-                        readonly property int idx: Math.max(0, list.findIndex(s => s.id === (root.st.style || "neon")))
-                        function go(d) {
-                            if (!list.length) return;
-                            const it = list[(idx + d + list.length) % list.length];
-                            root.exec(root.cli + " style " + it.id);
-                        }
-                        PC3.ToolButton { icon.name: "go-previous"; onClicked: styleBox.go(-1); PC3.ToolTip { text: "Previous color style" } }
-                        PC3.Label {
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                            horizontalAlignment: Text.AlignHCenter
-                            text: styleBox.list.length ? styleBox.list[styleBox.idx].label : ""
-                            font.weight: Font.DemiBold
-                        }
-                        PC3.ToolButton { icon.name: "go-next"; onClicked: styleBox.go(1); PC3.ToolTip { text: "Next color style" } }
+                        currentIndex: Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
+                        onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
+                        PC3.ToolTip { text: "Color style" }
                     }
                     PC3.Switch {
                         text: "Tint surfaces"
