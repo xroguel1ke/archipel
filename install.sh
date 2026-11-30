@@ -201,7 +201,7 @@ if (( OPT_STYLE )) && installed klassy; then
 import re, sys
 src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
-want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "80",
+want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "88",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
         # thin window outline so title bars stand out: subtle accent shimmer (active), soft contrast (inactive)
         "WindowOutlineStyleActive": "WindowOutlineAccentWithContrast", "WindowOutlineStyleInactive": "WindowOutlineContrast",

@@ -229,7 +229,8 @@ def t_kde(p):
     s = sec("Colors:Button", p["bg2"], p["bg3"])
     s += sec("Colors:Complementary", p["bg0"], p["bg1"])
     # Header = window title bars (Klassy) + app headers: one step off the window surface so they stay visible
-    s += sec("Colors:Header", p["bg3"], p["bg2"])
+    _tb = 0.025 if p.get("mode") != "light" else -0.025
+    s += sec("Colors:Header", light(p["bg2"], _tb), p["bg2"])
     s += sec("Colors:Header][Inactive", p["bg2"], p["bg1"])
     s += sec("Colors:Selection", p["accent"], light(p["accent"], -0.1), fg=on(p["accent"]), act=on(p["accent"]), ina=on(p["accent"]))
     s += sec("Colors:Tooltip", p["bg1"], p["bg2"])
@@ -242,12 +243,16 @@ def t_kde(p):
           f"[General]\nColorScheme={name}\nName=Kitty Neon\nshadeSortColumn=true\n\n[KDE]\ncontrast=4\n\n"
           # title bars one step off the window surface (lighter in dark mode, darker in light mode),
           # so they stay visible against dark wallpapers / window contents
-          f"[WM]\nactiveBackground={rgbstr(p['bg3'])}\nactiveBlend={rgbstr(p['accent'])}\n"
+          f"[WM]\nactiveBackground={rgbstr(light(p['bg2'], 0.025 if p.get('mode') != 'light' else -0.025))}\nactiveBlend={rgbstr(p['accent'])}\n"
           f"activeForeground={rgbstr(p['fg'])}\ninactiveBackground={rgbstr(p['bg2'])}\n"
           f"inactiveBlend={rgbstr(p['fgDim'])}\ninactiveForeground={rgbstr(p['fgDim'])}\n")
     open(f"{d}/{name}.colors", "w").write(s)
     t0 = time.time()
     run("plasma-apply-colorscheme", name)
+    # plasma-apply-colorscheme skips the [Inactive] sub-groups -> write the inactive title bar colors directly
+    _ina = {"BackgroundNormal": rgbstr(p["bg2"]), "BackgroundAlternate": rgbstr(p["bg1"])}
+    for k, v in _ina.items():
+        run("kwriteconfig6", "--file", "kdeglobals", "--group", "Colors:Header", "--group", "Inactive", "--key", k, v)
     # Das Desktop-Portal (Hell/Dunkel für Brave & Co.) liest beim ersten Signal teils noch alte Farben.
     # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
     if PREVIEW:
