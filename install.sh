@@ -181,20 +181,37 @@ echo; say "Configuring KDE"
 if (( OPT_STYLE )) && installed klassy; then
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.klassy
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Klassy
+    # Klassy only picks up button settings reliably when loaded as a preset via klassy-settings,
+    # so build a "Kitty Neon" preset from the default preset of the installed Klassy version.
     K=(--file klassy/klassyrc)
-    kwriteconfig6 "${K[@]}" --group Windeco --key WindowCornerRadius 12
-    # no colored window outline when hovering the title bar buttons
-    kwriteconfig6 "${K[@]}" --group Windeco --key ColorizeWindowOutlineWithButton false
-    for s in TitleBarOpacityActive TitleBarOpacityInactive; do kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key $s 70; done
-    kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key BlurTransparentTitleBars true
-    kwriteconfig6 "${K[@]}" --group TitleBarOpacity --key ApplyOpacityToHeader true
-    for a in Active Inactive; do
-        for k in ShowOutlineOnHover ShowOutlineOnPress ShowCloseOutlineOnHover ShowCloseOutlineOnPress; do
-            kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "$k$a" false; done
-        kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "ShowBackgroundOnHover$a" true   # subtle accent fill on hover (close: red)
-        kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "ShowBackgroundOnPress$a" true
-        kwriteconfig6 "${K[@]}" --group ButtonBehaviour --key "VaryColorIcon$a" LightestHover
-    done
+    KP=$(ls /usr/lib/qt6/plugins/org.kde.kdecoration3.kcm/klassydecoration/presets/Klassy.klpw 2>/dev/null)
+    if [[ -n "$KP" ]] && have klassy-settings; then
+        python3 - "$KP" "$DATA/KittyNeon.klpw" <<'EOF2'
+import re, sys
+src = open(sys.argv[1]).read()
+src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
+want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "70", "TitleBarOpacityInactive": "70",
+        "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false"}
+for a in ("Active", "Inactive"):
+    for k in ("ShowOutlineOnHover", "ShowOutlineOnPress", "ShowCloseOutlineOnHover", "ShowCloseOutlineOnPress",
+              "ShowOutlineNormally", "ShowCloseOutlineNormally"):
+        want[k + a] = "false"          # no frames around buttons
+    for k in ("ShowBackgroundOnHover", "ShowBackgroundOnPress"):
+        want[k + a] = "true"           # accent fill on hover (close: red)
+    want["VaryColorIcon" + a] = "LightestHover"
+lines = src.split("\n"); seen = set()
+for i, l in enumerate(lines):
+    k = l.split("=", 1)[0]
+    if k in want:
+        lines[i] = f"{k}={want[k]}"; seen.add(k)
+lines += [f"{k}={v}" for k, v in want.items() if k not in seen]
+open(sys.argv[2], "w").write("\n".join(lines).rstrip("\n") + "\n")
+EOF2
+        klassy-settings -i "$DATA/KittyNeon.klpw" >/dev/null 2>&1 && klassy-settings -w "Kitty Neon" >/dev/null 2>&1 \
+            || warn "Could not load the Klassy preset – select 'Kitty Neon' in System Settings → Window Decorations → Klassy."
+    else
+        warn "Klassy preset tools not found – using Klassy defaults."
+    fi
     # Electron apps (e.g. Signal) flicker with translucent title bars
     for kv in Enabled=true ExceptionWindowPropertyType=0 ExceptionWindowPropertyPattern=signal OpaqueTitleBar=true PreventApplyOpacityToHeader=true; do
         kwriteconfig6 "${K[@]}" --group "Windeco Exception 0" --key "${kv%%=*}" "${kv#*=}"; done
