@@ -283,15 +283,23 @@ def gtk_reload(since):
     time.sleep(0.3)
     run("qdbus6", "org.kde.kded6", "/modules/gtkconfig", "org.kde.GtkConfig.setGtkTheme", name)
 
+def term_bg(p):
+    """Terminal background: in dark mode a bit lighter and greyer than the darkest surface (less pitch-black)."""
+    if p.get("mode") == "light":
+        return p["bg0"]
+    h, l, s_ = hls(p["bg0"])
+    return fromhls(h, l + 0.035, s_ * 0.6)
+
 def t_kitty(p):
     t = term_colors(p)
-    lines = [f"foreground {p['fg']}", f"background {p['bg0']}", f"selection_foreground {on(p['accent'])}",
+    tbg = term_bg(p)
+    lines = [f"foreground {p['fg']}", f"background {tbg}", f"selection_foreground {on(p['accent'])}",
              f"selection_background {p['accent']}", f"url_color {p['accent2']}", f"cursor {p['accent']}",
-             f"cursor_text_color {p['bg0']}", f"active_border_color {p['accent']}",
+             f"cursor_text_color {tbg}", f"active_border_color {p['accent']}",
              f"inactive_border_color {p['border']}", f"bell_border_color {p['yellow']}",
              f"active_tab_foreground {on(p['accent'])}", f"active_tab_background {p['accent']}",
              f"inactive_tab_foreground {p['fgDim']}", f"inactive_tab_background {p['bg1']}",
-             f"tab_bar_background {p['bg0']}", f"mark1_background {p['accent2']}", f"mark2_background {p['accent']}"]
+             f"tab_bar_background {tbg}", f"mark1_background {p['accent2']}", f"mark2_background {p['accent']}"]
     lines += [f"color{i} {c}" for i, c in enumerate(t)]
     lines += [f"color{n} {c}" for n, c in ff_slot_colors(p).items()]   # fastfetch line colors
     open(f"{HOME}/.config/kitty/kittyneon-colors.conf", "w").write("# erzeugt von kittyneon\n" + "\n".join(lines) + "\n")
