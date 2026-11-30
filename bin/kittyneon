@@ -682,8 +682,7 @@ def t_fastfetch(p):
             m.pop("keyColor", None)
     json.dump(cfg, open(f, "w"), indent=2, ensure_ascii=False)
 
-TARGETS = [("KDE", t_kde), ("Icons", t_icons), ("Kitty", t_kitty), ("Panel", t_panel), ("Widgets", t_plasma_widgets),
-           ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam), ("Starship", t_starship), ("Shell", t_shell), ("fastfetch", t_fastfetch)]
+TARGETS = [("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("KDE", t_kde), ("Icons", t_icons), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam)]
 
 FAST = {"KDE", "Kitty", "Panel", "Widgets"}  # preview: only the cheap, visible parts – the rest follows on Enter
 
@@ -698,6 +697,9 @@ def apply_palette(p, fast=False):
         try:
             fn(p)
             print(f"  ✓ {name}")
+            if name == "fastfetch":
+                with open(f"{DATA}/kittyneon.log", "a") as lf:
+                    lf.write(f"{time.strftime('%H:%M:%S')}   fastfetch written, style={p.get('style')}\n")
         except Exception as e:
             print(f"  ✗ {name}: {e}", file=sys.stderr)
 
@@ -905,6 +907,13 @@ def main():
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
+    if cmd not in ("status",):
+        try:
+            os.makedirs(DATA, exist_ok=True)
+            with open(f"{DATA}/kittyneon.log", "a") as lf:
+                lf.write(f"{time.strftime('%H:%M:%S')} {cmd} {' '.join(args)}\n")
+        except Exception:
+            pass
     if cmd not in ("status", "_spotify-wait"):
         os.makedirs(DATA, exist_ok=True)
         # Jede Anfrage bekommt eine Nummer; eine wartende Vorschau, die inzwischen überholt wurde, entfällt.
