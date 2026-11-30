@@ -203,7 +203,10 @@ src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
 want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "80",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
-        "WindowOutlineStyleActive": "WindowOutlineNone", "WindowOutlineStyleInactive": "WindowOutlineNone"}
+        # thin window outline so title bars stand out: subtle accent shimmer (active), soft contrast (inactive)
+        "WindowOutlineStyleActive": "WindowOutlineAccentWithContrast", "WindowOutlineStyleInactive": "WindowOutlineContrast",
+        "WindowOutlineAccentWithContrastOpacityActive": "40", "WindowOutlineContrastOpacityInactive": "15",
+        "WindowOutlineThickness": "1", "DrawTitleBarSeparator": "true"}
 for a in ("Active", "Inactive"):
     for k in ("ShowOutlineOnHover", "ShowOutlineOnPress", "ShowCloseOutlineOnHover", "ShowCloseOutlineOnPress",
               "ShowOutlineNormally", "ShowCloseOutlineNormally"):
