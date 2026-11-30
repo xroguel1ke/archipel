@@ -616,8 +616,8 @@ def t_steam(p):
         "adw-window-bg": p["bg1"], "adw-window-fg": p["fg"],
         "adw-view-bg": p["view"], "adw-view-fg": p["fg"],
         "adw-headerbar-bg": p["bg2"], "adw-headerbar-fg": p["fg"], "adw-headerbar-backdrop": p["bg1"],   # same step as the KDE title bars
-        "adw-sidebar-bg": light(p["bg0"], 0.04 if p.get("mode") != "light" else -0.03), "adw-sidebar-fg": p["fg"], "adw-sidebar-backdrop": p["bg1"],
-        "adw-secondary-sidebar-bg": p["bg1"], "adw-secondary-sidebar-fg": p["fg"], "adw-secondary-sidebar-backdrop": p["bg1"],
+        "adw-sidebar-bg": light(p["bg1"], 0.015 if p.get("mode") != "light" else -0.015), "adw-sidebar-fg": p["fg"], "adw-sidebar-backdrop": light(p["bg1"], 0.015 if p.get("mode") != "light" else -0.015),
+        "adw-secondary-sidebar-bg": light(p["bg1"], 0.015 if p.get("mode") != "light" else -0.015), "adw-secondary-sidebar-fg": p["fg"], "adw-secondary-sidebar-backdrop": light(p["bg1"], 0.015 if p.get("mode") != "light" else -0.015),
         "adw-card-bg": p["bg2"], "adw-card-fg": p["fg"],
         "adw-dialog-bg": p["bg2"], "adw-dialog-fg": p["fg"],
         "adw-popover-bg": p["bg2"], "adw-popover-fg": p["fg"],
