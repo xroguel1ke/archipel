@@ -85,7 +85,7 @@ if you want, the packages it installed. Log out and back in afterwards.
 
 | Part | Optional | Notes |
 |---|---|---|
-| `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → wallpaper (live preview), ↑ ↓ color style, Enter applies, Esc clears search / closes |
+| `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → or mouse wheel: wallpaper (live preview), ↑ ↓ or wheel over the style box: color style, click the middle card / double-click any card / Enter applies, mouse back/forward buttons work too, Esc clears search / closes |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
 | Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget`; visualizers pause while windows cover them |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
@@ -115,8 +115,8 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
 
 ## Good to know
 
-- **Wallpaper switcher (Meta+Space):** type to search, ← → wallpaper with live preview, ↑ ↓ color
-  style, Enter applies, Esc closes. The ⚙ button toggles the desktop widgets and sets the weather city.
+- **Wallpaper switcher (Meta+Space):** type to search, ← → or mouse wheel / drag: wallpaper with live preview, ↑ ↓ or wheel over the style box: color
+  style, Enter or a click on the middle card applies (double-click any card), Esc or ✕ closes. The ⚙ button toggles the desktop widgets and sets the weather city.
 - **Live vs. on restart:** KDE, panel, widgets, kitty, fastfetch (logo too), Starship, fish, Discord
   and Spotify (with the debug port) change instantly. **Steam** only picks up new colors when Steam
   starts (Millennium does not allow live updates). Without the Spotify debug port, Spotify restarts

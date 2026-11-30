@@ -201,7 +201,7 @@ if (( OPT_STYLE )) && installed klassy; then
 import re, sys
 src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
-want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "70", "TitleBarOpacityInactive": "70",
+want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "80",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
         "WindowOutlineStyleActive": "WindowOutlineNone", "WindowOutlineStyleInactive": "WindowOutlineNone"}
 for a in ("Active", "Inactive"):

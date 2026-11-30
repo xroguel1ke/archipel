@@ -240,6 +240,19 @@ PlasmoidItem {
                 view.moved = true;
                 if (d > 0) view.incrementCurrentIndex(); else view.decrementCurrentIndex();
             }
+            // mouse wheel / touchpad: one step per wheel notch (120), also for high-resolution wheels
+            property real wheelAcc: 0
+            function wheelSteps(ev, fn) {
+                const d = Math.abs(ev.angleDelta.y) >= Math.abs(ev.angleDelta.x) ? ev.angleDelta.y : ev.angleDelta.x;
+                wheelAcc += d;
+                while (wheelAcc >= 120) { wheelAcc -= 120; fn(-1); }
+                while (wheelAcc <= -120) { wheelAcc += 120; fn(1); }
+            }
+            // mouse side buttons: back = previous, forward = next wallpaper
+            TapHandler {
+                acceptedButtons: Qt.BackButton | Qt.ForwardButton
+                onTapped: (pt, button) => full.step(button === Qt.ForwardButton ? 1 : -1)
+            }
 
             Keys.onLeftPressed: step(-1)
             Keys.onRightPressed: step(1)
@@ -299,8 +312,44 @@ PlasmoidItem {
                         PathLine { x: view.width; relativeY: 0 }
                     }
 
+                    // dragging the carousel previews like the arrow keys
+                    onDraggingChanged: if (dragging) moved = true
+
                     WheelHandler {
-                        onWheel: ev => full.step(ev.angleDelta.y > 0 ? -1 : 1)
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: ev => full.wheelSteps(ev, full.step)
+                    }
+
+                    // previous / next buttons at the edges (shown while the mouse is over the switcher)
+                    PC3.ToolButton {
+                        z: 10
+                        anchors.left: parent.left
+                        anchors.leftMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -12
+                        focusPolicy: Qt.NoFocus
+                        visible: view.count > 1
+                        opacity: hover.hovered ? 0.9 : 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        icon.name: "go-previous"
+                        icon.width: Kirigami.Units.iconSizes.medium; icon.height: Kirigami.Units.iconSizes.medium
+                        onClicked: full.step(-1)
+                        PC3.ToolTip { text: "Previous (scroll, ←)" }
+                    }
+                    PC3.ToolButton {
+                        z: 10
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -12
+                        focusPolicy: Qt.NoFocus
+                        visible: view.count > 1
+                        opacity: hover.hovered ? 0.9 : 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        icon.name: "go-next"
+                        icon.width: Kirigami.Units.iconSizes.medium; icon.height: Kirigami.Units.iconSizes.medium
+                        onClicked: full.step(1)
+                        PC3.ToolTip { text: "Next (scroll, →)" }
                     }
 
                     delegate: Item {
@@ -364,6 +413,37 @@ PlasmoidItem {
                                 color: Kirigami.Theme.textColor
                                 opacity: ma.containsMouse && !card.isCurrent ? 0.08 : 0
                             }
+                            // hover hint on the centered card: one click applies it
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 12
+                                width: applyRow.implicitWidth + 24
+                                height: 32
+                                radius: 16
+                                color: Kirigami.Theme.highlightColor
+                                opacity: ma.containsMouse && card.isCurrent ? 0.95 : 0
+                                visible: opacity > 0
+                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                Row {
+                                    id: applyRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Kirigami.Icon {
+                                        source: "dialog-ok-apply"
+                                        width: Kirigami.Units.iconSizes.small; height: width
+                                        color: Kirigami.Theme.highlightedTextColor
+                                        isMask: true
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    PC3.Label {
+                                        text: card.isActive ? "Current wallpaper" : "Click to apply"
+                                        color: Kirigami.Theme.highlightedTextColor
+                                        font.weight: Font.DemiBold
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
+                            }
                         }
 
                         PC3.Label {
@@ -387,6 +467,7 @@ PlasmoidItem {
                                 if (card.isCurrent) view.applyCurrent();
                                 else { view.moved = true; view.currentIndex = card.index; }
                             }
+                            onDoubleClicked: root.commit(card.modelData)
                         }
                     }
 
@@ -413,7 +494,7 @@ PlasmoidItem {
                         PC3.Label {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.filter === ""
-                            text: "Type to search · ← → wallpaper · ↑ ↓ color style · Enter apply · Esc close"
+                            text: "Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply"
                             opacity: 0.45
                         }
                         Rectangle {
@@ -448,7 +529,13 @@ PlasmoidItem {
                         enabled: !root.busy && root.st.auto
                         currentIndex: root.pendingStyle >= 0 ? root.pendingStyle : Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
                         onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
-                        PC3.ToolTip { text: "Color style" }
+                        wheelEnabled: false
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            enabled: styleBox.enabled
+                            onWheel: ev => full.wheelSteps(ev, root.styleStep)
+                        }
+                        PC3.ToolTip { text: "Color style (scroll here or ↑ ↓)" }
                     }
                     PC3.Switch {
                         focusPolicy: Qt.NoFocus
@@ -471,6 +558,12 @@ PlasmoidItem {
                         icon.name: "folder-open"
                         onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
                         PC3.ToolTip { text: "Open wallpaper folder" }
+                    }
+                    PC3.ToolButton {
+                        focusPolicy: Qt.NoFocus
+                        icon.name: "window-close"
+                        onClicked: root.open = false
+                        PC3.ToolTip { text: "Close (Esc)" }
                     }
                     PC3.BusyIndicator {
                         running: root.busy; visible: root.busy
