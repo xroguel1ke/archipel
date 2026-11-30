@@ -8,6 +8,7 @@
   kittyneon preview IMAGE       preview without saving   kittyneon revert   undo preview
   kittyneon widget NAME on|off  desktop widgets: visualizer, sysinfo, clock
   kittyneon weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
+  kittyneon style NAME          color style: neon, vibrant, material, pastel, muted
   kittyneon status              state as JSON (for the switcher)
 """
 import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, time
@@ -106,39 +107,55 @@ def palette_from_image(path):
     hb = (max(range(36), key=lambda i: dark[i]) + 0.5) / 36 if mode == "dark" else h1
     return build_palette(h1, h2, hb, mode, load_state().get("tint", True))
 
-def build_palette(h1, h2, hb, mode, tint=True):
-    """tint=True: Flächen leicht in der Hauptfarbe getönt (wie Material You).
-    tint=False: neutrale Flächen – dunkles Grau bzw. Cremeweiß; nur Akzente folgen dem Wallpaper."""
+# Color styles: how strong/bright the wallpaper-derived colors are.
+#   s = accent saturation, l = accent lightness (dark mode, light mode), harm = pull of base colors
+#   towards the accent, tint = how strongly surfaces take on the accent hue (with "Tint surfaces" on)
+STYLES = {
+    "neon":     dict(label="Neon",     s=1.00, l=(0.58, 0.46), l2=(0.55, 0.42), harm=0.15, tint=1.00, term_s=1.00),
+    "vibrant":  dict(label="Vibrant",  s=0.82, l=(0.62, 0.44), l2=(0.60, 0.40), harm=0.22, tint=0.85, term_s=0.85),
+    "material": dict(label="Material", s=0.55, l=(0.74, 0.40), l2=(0.72, 0.38), harm=0.35, tint=0.75, term_s=0.60),
+    "pastel":   dict(label="Pastel",   s=0.60, l=(0.80, 0.58), l2=(0.78, 0.54), harm=0.30, tint=0.55, term_s=0.55),
+    "muted":    dict(label="Muted",    s=0.30, l=(0.64, 0.42), l2=(0.62, 0.40), harm=0.40, tint=0.35, term_s=0.35),
+}
+DEFAULT_STYLE = "neon"
+
+def build_palette(h1, h2, hb, mode, tint=True, style=None):
+    """tint=True: surfaces lightly tinted with the main hue (Material You), False: neutral grey/cream.
+    style: one of STYLES – controls accent strength and how much surfaces are tinted."""
+    st = STYLES.get(style or load_state().get("style", DEFAULT_STYLE), STYLES[DEFAULT_STYLE])
+    m = 0 if mode == "dark" else 1
+    acc, acc2 = fromhls(h1, st["l"][m], st["s"]), fromhls(h2, st["l2"][m], st["s"])
     if mode == "dark":
-        acc, acc2 = fromhls(h1, 0.58, 1.0), fromhls(h2, 0.55, 1.0)
         L = dict(bg0=(0.065, 0.30), bg1=(0.13, 0.22), bg2=(0.165, 0.20), bg3=(0.22, 0.18), view=(0.115, 0.22),
                  fg=(0.94, 0.55), fgSoft=(0.86, 0.30), fgDim=(0.61, 0.14), border=(0.27, 0.20))
         tl, soft = 0.58, 0.14
-        hs, sat = (h1, 1.0) if tint else (0.62, 0.06)        # neutral: kühles Dunkelgrau
+        hs, sat = (h1, st["tint"]) if tint else (0.62, 0.06)        # neutral: cool dark grey
     else:
-        acc, acc2 = fromhls(h1, 0.46, 0.95), fromhls(h2, 0.42, 0.95)
         L = dict(bg0=(0.955, 0.50), bg1=(0.935, 0.40), bg2=(0.895, 0.35), bg3=(0.85, 0.32), view=(0.975, 0.50),
                  fg=(0.13, 0.35), fgSoft=(0.24, 0.22), fgDim=(0.45, 0.12), border=(0.78, 0.22))
         tl, soft = 0.42, -0.08
-        hs, sat = (h1, 1.0) if tint else (0.11, 1.0)          # neutral: warmes Cremeweiß
+        hs, sat = (h1, st["tint"]) if tint else (0.11, 1.0)          # neutral: warm cream
+    ts, ha = st["term_s"], st["harm"]
     p = {k: fromhls(hs, l, min(1.0, s * sat)) for k, (l, s) in L.items()}
-    p.update(name="Auto", mode=mode, hues=[h1, h2, hb], tint=tint, accent=acc, accentSoft=light(acc, soft), accent2=acc2,
-             blue=harm(205, h1, l=tl), red=harm(350, h1, l=tl), yellow=harm(55, h1, l=tl - (0.08 if mode == "light" else 0)),
-             green=harm(150, h1, l=tl), purple=fromhls(h1 + 0.08, tl, 1.0))
+    p.update(name="Auto", mode=mode, hues=[h1, h2, hb], tint=tint, style=style or load_state().get("style", DEFAULT_STYLE),
+             accent=acc, accentSoft=light(acc, soft), accent2=acc2,
+             blue=harm(205, h1, ha, tl, ts), red=harm(350, h1, ha, tl, ts),
+             yellow=harm(55, h1, ha, tl - (0.08 if mode == "light" else 0), ts),
+             green=harm(150, h1, ha, tl, ts), purple=fromhls(h1 + 0.08, tl, ts))
     return p
 
-def harm(deg, h_acc, amount=0.15, l=0.58):
-    """Grundfarbton (Grad) leicht zur Akzentfarbe ziehen – wie Material 'harmonize'."""
+def harm(deg, h_acc, amount=0.15, l=0.58, s=1.0):
+    """Pull a base hue (degrees) slightly towards the accent – like Material 'harmonize'."""
     h = deg / 360
     d = ((h_acc - h + 0.5) % 1) - 0.5
-    return fromhls(h + d * amount, l, 1.0)
+    return fromhls(h + d * amount, l, s)
 
 def dark_variant(p):
     """Kitty und Steam bleiben immer dunkel (Programme dort setzen dunklen Grund voraus),
     übernehmen aber Akzente und Tönung der aktuellen Palette."""
     if p.get("mode") == "light" and p.get("hues"):
         h1, h2, hb = p["hues"]
-        return build_palette(h1, h2, hb, "dark", p.get("tint", True))
+        return build_palette(h1, h2, hb, "dark", p.get("tint", True), p.get("style"))
     return p
 
 def term_colors(p):
@@ -741,6 +758,18 @@ def cmd_weather(args):
     clock_location(hit["latitude"], hit["longitude"], name)
     print(f"weather location: {name} (manual)")
 
+def cmd_style(args):
+    """kittyneon style [neon|vibrant|material|pastel|muted]"""
+    st = load_state()
+    if not args:
+        for k, v in STYLES.items():
+            print(("* " if st.get("style", DEFAULT_STYLE) == k else "  ") + f"{k:9} {v['label']}")
+        return
+    if args[0] not in STYLES:
+        sys.exit(f"unknown style: {args[0]} (choose from {', '.join(STYLES)})")
+    st["style"] = args[0]; save_state(st)
+    cmd_apply([])
+
 def cmd_status(args):
     st = load_state()
     walls = []
@@ -751,7 +780,8 @@ def cmd_status(args):
         pj = json.load(open(f))
         pals.append({"id": os.path.basename(f)[:-5], "name": pj.get("name"), "colors": [pj["bg0"], pj["accent"], pj["accent2"]]})
     st.setdefault("widgets", {k: True for k in WIDGETS})
-    print(json.dumps(st | {"wallpapers": walls, "thumbs": {w: thumb(w) for w in walls}, "palettes": pals}))
+    st.setdefault("style", DEFAULT_STYLE)
+    print(json.dumps(st | {"styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": {w: thumb(w) for w in walls}, "palettes": pals}))
 
 def thumb(path):
     """Kleines Vorschaubild (640 px JPEG) im Cache, damit der Switcher flüssig bleibt."""
@@ -787,7 +817,7 @@ def main():
             return
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
-     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather}[cmd](args)
+     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style}[cmd](args)
 
 if __name__ == "__main__":
     main()

@@ -52,6 +52,7 @@ packages it installed.
 kittyneon wallpaper ~/Pictures/Wallpapers/day-city-rosa.png   # set wallpaper (+ colors in auto mode)
 kittyneon auto on|off        # colors from the wallpaper, or the fixed Kitty Neon palette
 kittyneon tint on|off        # surfaces lightly tinted (Material-like) or neutral grey/cream
+kittyneon style material     # color style: neon, vibrant, material, pastel, muted (also in the switcher)
 kittyneon apply              # re-apply the current state
 kittyneon widget visualizer off   # desktop widgets: visualizer, sysinfo, clock
 kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyneon weather Hamburg`

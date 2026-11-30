@@ -360,6 +360,17 @@ PlasmoidItem {
                         enabled: !root.busy
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
                     }
+                    PC3.ComboBox {
+                        id: styleBox
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                        model: root.st.styles || []
+                        textRole: "label"
+                        valueRole: "id"
+                        enabled: !root.busy && root.st.auto
+                        currentIndex: (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon"))
+                        onActivated: root.exec(root.cli + " style " + currentValue)
+                        PC3.ToolTip { text: "Color style: how strong the wallpaper colors are" }
+                    }
                     PC3.Switch {
                         text: "Tint surfaces"
                         checked: root.st.tint !== false
