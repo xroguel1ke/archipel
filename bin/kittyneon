@@ -662,16 +662,23 @@ FF_SLOTS = {"os": 17, "kernel": 18, "uptime": 19, "cpu": 30, "gpu": 31, "memory"
 FF_DISPLAY_BASE = 2          # display lines use slots 21..29 ("2{index}")
 MULTICOLOR_STYLES = ("rainbow", "fruitsalad")
 
+# harmonious sequences (hue offsets from the accent, fraction of the wheel); all colors share the
+# accent's saturation/lightness so they look like one family
+FF_HARMONY = {
+    "rainbow":    [k / 8 for k in range(8)],                                  # smooth trip around the wheel
+    "fruitsalad": [0.0, 0.42, 0.08, 0.5, -0.08, 0.58, 0.25, -0.17],           # accent / complement, warm-cool
+}
+
 def ff_slot_colors(p):
     slots = sorted(set(FF_SLOTS.values()) | set(range(21, 30)))
-    if p.get("style") not in MULTICOLOR_STYLES:
+    seq = FF_HARMONY.get(p.get("style"))
+    if not seq:
         return {n: p["accent"] for n in slots}
-    import random as _r
-    h = p.get("hues", [0, 0, 0])
-    pool = [p["red"], p["yellow"], p["green"], p["accent2"], p["blue"], p["accent"], p["purple"]]
-    _r.Random(f"ff:{p.get('style')}:{h[0]:.3f}:{h[1]:.3f}").shuffle(pool)
+    h, l, s_ = hls(p["accent"])
+    s_ = min(max(s_, 0.55), 0.85)
+    l = min(max(l, 0.55), 0.72) if p.get("mode") != "light" else min(max(l, 0.38), 0.48)
     order = [17, 18, 19, 30, 31, 32, 33] + list(range(21, 30))
-    return {n: pool[k % len(pool)] for k, n in enumerate(order)}
+    return {n: fromhls(h + seq[k % len(seq)], l, s_) for k, n in enumerate(order)}
 
 def t_fastfetch(p):
     """Static per-line slots in the fastfetch config (written once, independent of the style)."""
