@@ -214,27 +214,33 @@ def scene_sea(c, rnd):
     a('</svg>'); return o
 
 
-def scene_tunnel(c, rnd):
+def scene_orbit(c, rnd):
+    """View from orbit: huge planet limb with glowing atmosphere, moon, nebula, small station."""
     o = head(c); a = o.append
-    a(f'<linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c["glow"]}"/><stop offset="1" stop-color="{c["ring"]}"/></linearGradient>'
-      f'<radialGradient id="vg" cx="0.5" cy="0.5" r="0.7"><stop offset="0" stop-color="{c["sky"][3]}"/><stop offset="1" stop-color="{c["sky"][0]}"/></radialGradient>'
-      f'<filter id="gl"><feGaussianBlur stdDeviation="6"/></filter></defs>')
-    a(f'<rect width="{W}" height="{H}" fill="url(#vg)"/>')
-    cx, cy = 1280, 700
-    for i in range(18):                                  # perspective frames
-        t = (i / 17) ** 1.8; w, h = 120 + t * 2900, 70 + t * 1650; r = 18 + t * 90
-        op = 0.15 + 0.75 * (1 - t)
-        rect = f'x="{cx - w / 2:.0f}" y="{cy - h / 2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{r:.0f}"'
-        a(f'<rect {rect} fill="none" stroke="url(#tg)" stroke-width="{2 + t * 6:.1f}" opacity="{op * 0.6:.2f}" filter="url(#gl)"/>')
-        a(f'<rect {rect} fill="none" stroke="url(#tg)" stroke-width="{1 + t * 3:.1f}" opacity="{op:.2f}"/>')
-    for k in range(24):                                  # rays
-        ang = k / 24 * 2 * math.pi
-        a(f'<line x1="{cx}" y1="{cy}" x2="{cx + math.cos(ang) * 2000:.0f}" y2="{cy + math.sin(ang) * 1200:.0f}" stroke="{c["grid"]}" stroke-width="1.5" opacity="0.18"/>')
-    a(f'<circle cx="{cx}" cy="{cy}" r="46" fill="{c["planet"][0]}"/><circle cx="{cx}" cy="{cy}" r="120" fill="{c["glow"]}" opacity="0.25" filter="url(#gl)"/>')
-    for _ in range(140):                                 # particles
-        ang, dist = rnd.uniform(0, 2 * math.pi), rnd.uniform(150, 1500)
-        a(f'<circle cx="{cx + math.cos(ang) * dist * 1.6:.0f}" cy="{cy + math.sin(ang) * dist:.0f}" r="{rnd.uniform(1, 3.5):.1f}" '
-          f'fill="{rnd.choice(c["windows"])}" opacity="{rnd.uniform(.3, .9):.2f}"/>')
+    a(f'<radialGradient id="pg" cx="0.5" cy="0" r="1"><stop offset="0" stop-color="{c["planet"][1]}"/>'
+      f'<stop offset="0.35" stop-color="{c["planet"][2]}"/><stop offset="1" stop-color="{c["sky"][0]}"/></radialGradient>'
+      f'<filter id="nb"><feGaussianBlur stdDeviation="70"/></filter><filter id="at"><feGaussianBlur stdDeviation="22"/></filter></defs>')
+    a(f'<rect width="{W}" height="{H}" fill="url(#sky)"/>')
+    for _ in range(7):                                   # nebula clouds
+        x, y, r = rnd.uniform(200, W - 200), rnd.uniform(80, 650), rnd.uniform(160, 380)
+        col = rnd.choice([c["glow"], c["ring"], c["p3"][0]])
+        a(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r * 1.6:.0f}" ry="{r:.0f}" fill="{col}" opacity="0.16" filter="url(#nb)"/>')
+    stars(a, c, rnd, 0.75, 340)
+    a(f'<circle cx="1960" cy="330" r="95" fill="url(#p2)"/><circle cx="1960" cy="330" r="130" fill="{c["p2"][0]}" opacity="0.10"/>')
+    a(f'<circle cx="560" cy="420" r="28" fill="url(#p3)"/>')
+    cx, cy, R = 1280, 3150, 2300                          # planet limb
+    a(f'<circle cx="{cx}" cy="{cy}" r="{R + 50}" fill="{c["glow"]}" opacity="0.55" filter="url(#at)"/>')
+    a(f'<circle cx="{cx}" cy="{cy}" r="{R + 14}" fill="{c["ring"]}" opacity="0.65" filter="url(#at)"/>')
+    a(f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#pg)"/>')
+    a(f'<clipPath id="pc"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath><g clip-path="url(#pc)">')
+    for k in range(5):                                   # cloud bands on the surface
+        a(f'<ellipse cx="{cx + rnd.randint(-300, 300)}" cy="{cy - R + 160 + k * 90}" rx="{1300 - k * 120}" ry="{18 + k * 6}" '
+          f'fill="{c["planet"][0]}" opacity="{0.18 - k * 0.025:.3f}"/>')
+    a('</g>')
+    sx, sy = 1580, 620                                   # space station
+    a(f'<g transform="translate({sx} {sy}) rotate(-14)"><rect x="-90" y="-6" width="180" height="12" fill="{c["ship"]}"/>'
+      f'<rect x="-150" y="-30" width="55" height="60" fill="{c["ship"]}" opacity="0.85"/><rect x="95" y="-30" width="55" height="60" fill="{c["ship"]}" opacity="0.85"/>'
+      f'<circle cx="0" cy="0" r="20" fill="{c["ship"]}"/><circle cx="0" cy="0" r="7" fill="{c["glow"]}"/></g>')
     a('</svg>'); return o
 
 
@@ -252,7 +258,7 @@ def scene_dunes(c, rnd):
 
 
 SCENES = {"neon-city": scene_city, "synth-horizon": scene_horizon, "moon-peaks": scene_peaks,
-          "retro-sea": scene_sea, "neon-tunnel": scene_tunnel, "dune-planet": scene_dunes}
+          "retro-sea": scene_sea, "orbit-rise": scene_orbit, "dune-planet": scene_dunes}
 
 
 def render(scene, variant, outdir, png=False):
