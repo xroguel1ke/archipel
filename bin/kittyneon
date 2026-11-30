@@ -1,0 +1,700 @@
+#!/usr/bin/env python3
+"""kittyneon – central theming tool for the KDE rice.
+
+  kittyneon apply [PALETTE]     apply a palette (no argument: current state)
+  kittyneon wallpaper IMAGE     set wallpaper (in auto mode also its colors)
+  kittyneon auto on|off|toggle  derive colors from the wallpaper
+  kittyneon tint on|off|toggle  tint surfaces (Material-like) or keep them neutral
+  kittyneon preview IMAGE       preview without saving   kittyneon revert   undo preview
+  kittyneon status              state as JSON (for the switcher)
+"""
+import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+DATA = f"{HOME}/.local/share/kittyneon"
+PALDIR = f"{DATA}/palettes"
+STATE = f"{DATA}/state.json"
+def _pictures():
+    try:
+        p = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip()
+        return p if p and p != HOME else f"{HOME}/Pictures"
+    except Exception:
+        return f"{HOME}/Pictures"
+WALLDIRS = [f"{HOME}/.local/share/wallpapers", f"{_pictures()}/Wallpapers"]
+IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".avif")
+
+# ---------------------------------------------------------------- Farben
+def hx(c):
+    c = c.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+def tohex(rgb):
+    return "#" + "".join(f"{max(0, min(255, round(v * 255))):02x}" for v in rgb)
+
+def hls(c):
+    return colorsys.rgb_to_hls(*hx(c))
+
+def fromhls(h, l, s):
+    return tohex(colorsys.hls_to_rgb(h % 1, max(0, min(1, l)), max(0, min(1, s))))
+
+def light(c, d):
+    h, l, s = hls(c)
+    return fromhls(h, l + d, s)
+
+def rgbstr(c):
+    return ",".join(str(round(v * 255)) for v in hx(c))
+
+def rgba(c, a):
+    return f"rgba({rgbstr(c)},{a})"
+
+# ---------------------------------------------------------------- Zustand
+def load_state():
+    st = {"auto": False, "palette": "kittyneon", "wallpaper": "", "tint": True}
+    if os.path.exists(STATE):
+        st.update(json.load(open(STATE)))
+    return st
+
+def save_state(st):
+    os.makedirs(DATA, exist_ok=True)
+    json.dump(st, open(STATE, "w"), indent=1)
+
+def load_palette(name):
+    return json.load(open(f"{PALDIR}/{name}.json"))
+
+def run(*cmd, **kw):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=kw.get("timeout", 30))
+    except Exception as e:  # Ziel nicht verfügbar → überspringen
+        print(f"  ! {cmd[0]}: {e}", file=sys.stderr)
+
+def plasma_script(js):
+    return run("qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js)
+
+# ---------------------------------------------------------------- Palette aus Bild
+def palette_from_image(path):
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    im.thumbnail((160, 160))
+    px = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
+    bins = [0.0] * 36
+    dark = [0.0] * 36
+    lum = 0.0
+    for r, g, b in px:
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        i = int(h * 36) % 36
+        bins[i] += (s ** 1.5) * v
+        dark[i] += (1 - v) * s + 0.02
+        lum += 0.2126 * r / 255 + 0.7152 * g / 255 + 0.0722 * b / 255
+    lum /= len(px)
+    mode = "light" if lum > 0.62 else "dark"
+    smooth = [bins[i - 1] * 0.5 + bins[i] + bins[(i + 1) % 36] * 0.5 for i in range(36)]
+    order = sorted(range(36), key=lambda i: -smooth[i])
+    if smooth[order[0]] < 1:
+        h1, h2 = 0.92, 0.5
+    else:
+        h1 = (order[0] + 0.5) / 36
+        h2 = None
+        for i in order[1:]:
+            d = min(abs(i - order[0]), 36 - abs(i - order[0]))
+            if d >= 5 and smooth[i] > smooth[order[0]] * 0.08:
+                h2 = (i + 0.5) / 36
+                break
+        if h2 is None:
+            h2 = (h1 + 0.5) % 1
+    hb = (max(range(36), key=lambda i: dark[i]) + 0.5) / 36 if mode == "dark" else h1
+    return build_palette(h1, h2, hb, mode, load_state().get("tint", True))
+
+def build_palette(h1, h2, hb, mode, tint=True):
+    """tint=True: Flächen leicht in der Hauptfarbe getönt (wie Material You).
+    tint=False: neutrale Flächen – dunkles Grau bzw. Cremeweiß; nur Akzente folgen dem Wallpaper."""
+    if mode == "dark":
+        acc, acc2 = fromhls(h1, 0.58, 1.0), fromhls(h2, 0.55, 1.0)
+        L = dict(bg0=(0.065, 0.30), bg1=(0.13, 0.22), bg2=(0.165, 0.20), bg3=(0.22, 0.18), view=(0.115, 0.22),
+                 fg=(0.94, 0.55), fgSoft=(0.86, 0.30), fgDim=(0.61, 0.14), border=(0.27, 0.20))
+        tl, soft = 0.58, 0.14
+        hs, sat = (h1, 1.0) if tint else (0.62, 0.06)        # neutral: kühles Dunkelgrau
+    else:
+        acc, acc2 = fromhls(h1, 0.46, 0.95), fromhls(h2, 0.42, 0.95)
+        L = dict(bg0=(0.955, 0.50), bg1=(0.935, 0.40), bg2=(0.895, 0.35), bg3=(0.85, 0.32), view=(0.975, 0.50),
+                 fg=(0.13, 0.35), fgSoft=(0.24, 0.22), fgDim=(0.45, 0.12), border=(0.78, 0.22))
+        tl, soft = 0.42, -0.08
+        hs, sat = (h1, 1.0) if tint else (0.11, 1.0)          # neutral: warmes Cremeweiß
+    p = {k: fromhls(hs, l, min(1.0, s * sat)) for k, (l, s) in L.items()}
+    p.update(name="Auto", mode=mode, hues=[h1, h2, hb], tint=tint, accent=acc, accentSoft=light(acc, soft), accent2=acc2,
+             blue=harm(205, h1, l=tl), red=harm(350, h1, l=tl), yellow=harm(55, h1, l=tl - (0.08 if mode == "light" else 0)),
+             green=harm(150, h1, l=tl), purple=fromhls(h1 + 0.08, tl, 1.0))
+    return p
+
+def harm(deg, h_acc, amount=0.15, l=0.58):
+    """Grundfarbton (Grad) leicht zur Akzentfarbe ziehen – wie Material 'harmonize'."""
+    h = deg / 360
+    d = ((h_acc - h + 0.5) % 1) - 0.5
+    return fromhls(h + d * amount, l, 1.0)
+
+def dark_variant(p):
+    """Kitty und Steam bleiben immer dunkel (Programme dort setzen dunklen Grund voraus),
+    übernehmen aber Akzente und Tönung der aktuellen Palette."""
+    if p.get("mode") == "light" and p.get("hues"):
+        h1, h2, hb = p["hues"]
+        return build_palette(h1, h2, hb, "dark", p.get("tint", True))
+    return p
+
+def term_colors(p):
+    if "term" in p:
+        return p["term"]
+    if p.get("mode") == "light":
+        # Wie Gruvbox Light: "Schwarz" wird hell, "Weiß" wird dunkel – Programme, die für dunkle Terminals
+        # "weißen" Text ausgeben, bleiben so auf hellem Grund lesbar. Bunte Farben dunkel genug für Kontrast.
+        d = lambda c, l: fromhls(hls(c)[0], l, max(0.75, hls(c)[2]))
+        return [p["bg3"], d(p["red"], 0.40), d(p["green"], 0.30), d(p["yellow"], 0.32), d(p["blue"], 0.38),
+                d(p["accent"], 0.40), d(p["accent2"], 0.34), p["fgSoft"],
+                p["border"], d(p["red"], 0.33), d(p["green"], 0.25), d(p["yellow"], 0.27), d(p["blue"], 0.32),
+                d(p["accent"], 0.33), d(p["accent2"], 0.28), p["fg"]]
+    return [p["bg2"], p["red"], p["green"], p["yellow"], p["blue"], p["accent"], p["accent2"], p["fgSoft"],
+            light(p["bg3"], 0.15), light(p["red"], 0.1), light(p["green"], 0.1), light(p["yellow"], 0.1),
+            light(p["blue"], 0.1), p["accentSoft"], light(p["accent2"], 0.12), p["fg"]]
+
+def lum(c):
+    r, g, b = hx(c)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+def on(c):
+    """Lesbare Textfarbe auf Farbe c."""
+    return "#0b0a14" if lum(c) > 0.55 else "#ffffff"
+
+# ---------------------------------------------------------------- Ziele
+def t_kde(p):
+    d = f"{HOME}/.local/share/color-schemes"
+    os.makedirs(d, exist_ok=True)
+    cur = run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme")
+    name = "KittyNeonB" if cur and cur.stdout.strip() == "KittyNeonA" else "KittyNeonA"
+    def sec(n, bg, alt, fg=p["fg"], act=p["accent"], ina=p["fgDim"]):
+        return (f"[{n}]\nBackgroundAlternate={rgbstr(alt)}\nBackgroundNormal={rgbstr(bg)}\n"
+                f"DecorationFocus={rgbstr(p['accent'])}\nDecorationHover={rgbstr(light(p['accent'], 0.12))}\n"
+                f"ForegroundActive={rgbstr(act)}\nForegroundInactive={rgbstr(ina)}\n"
+                f"ForegroundLink={rgbstr(p['accent2'])}\nForegroundNegative={rgbstr(p['red'])}\n"
+                f"ForegroundNeutral={rgbstr(p['yellow'])}\nForegroundNormal={rgbstr(fg)}\n"
+                f"ForegroundPositive={rgbstr(p['green'])}\nForegroundVisited={rgbstr(p['accentSoft'])}\n\n")
+    s = sec("Colors:Button", p["bg2"], p["bg3"])
+    s += sec("Colors:Complementary", p["bg0"], p["bg1"])
+    s += sec("Colors:Header", p["bg0"], p["bg1"])
+    s += sec("Colors:Header][Inactive", p["bg0"], p["bg1"])
+    s += sec("Colors:Selection", p["accent"], light(p["accent"], -0.1), fg=on(p["accent"]), act=on(p["accent"]), ina=on(p["accent"]))
+    s += sec("Colors:Tooltip", p["bg1"], p["bg2"])
+    s += sec("Colors:View", p["view"], light(p["view"], 0.02))
+    s += sec("Colors:Window", p["bg1"], p["bg2"])
+    s += ("[ColorEffects:Disabled]\nColor=56,56,56\nColorAmount=0\nColorEffect=0\nContrastAmount=0.65\n"
+          "ContrastEffect=1\nIntensityAmount=0.1\nIntensityEffect=2\n\n"
+          "[ColorEffects:Inactive]\nChangeSelectionColor=true\nColor=112,111,110\nColorAmount=0.025\n"
+          "ColorEffect=2\nContrastAmount=0.1\nContrastEffect=2\nEnable=false\nIntensityAmount=0\nIntensityEffect=0\n\n"
+          f"[General]\nColorScheme={name}\nName=Kitty Neon\nshadeSortColumn=true\n\n[KDE]\ncontrast=4\n\n"
+          f"[WM]\nactiveBackground={rgbstr(p['bg0'])}\nactiveBlend={rgbstr(p['accent'])}\n"
+          f"activeForeground={rgbstr(p['fg'])}\ninactiveBackground={rgbstr(p['bg0'])}\n"
+          f"inactiveBlend={rgbstr(p['fgDim'])}\ninactiveForeground={rgbstr(p['fgDim'])}\n")
+    open(f"{d}/{name}.colors", "w").write(s)
+    t0 = time.time()
+    run("plasma-apply-colorscheme", name)
+    # Das Desktop-Portal (Hell/Dunkel für Brave & Co.) liest beim ersten Signal teils noch alte Farben.
+    # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
+    if PREVIEW:
+        return
+    time.sleep(0.4)
+    run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "General", "--key", "KittyNeonStamp", str(time.time()))
+    other = "KittyNeonA" if name == "KittyNeonB" else "KittyNeonB"
+    for f in (f"{d}/{other}.colors", f"{d}/KittyNeon.colors"):
+        if os.path.exists(f):
+            os.remove(f)
+    gtk_reload(t0)
+
+def gtk_reload(since):
+    """GTK (und Brave im GTK-Modus) lädt neue Farben nur bei einem Theme-Wechsel:
+    warten bis KDE colors.css neu geschrieben hat, dann kurz Theme umschalten."""
+    css = f"{HOME}/.config/gtk-3.0/colors.css"
+    for _ in range(30):
+        if os.path.exists(css) and os.path.getmtime(css) >= since:
+            break
+        time.sleep(0.1)
+    time.sleep(0.2)
+    cur = run("qdbus6", "org.kde.kded6", "/modules/gtkconfig", "org.kde.GtkConfig.gtkTheme")
+    name = (cur.stdout.strip() if cur else "") or "Breeze"
+    run("qdbus6", "org.kde.kded6", "/modules/gtkconfig", "org.kde.GtkConfig.setGtkTheme", "Default")
+    time.sleep(0.3)
+    run("qdbus6", "org.kde.kded6", "/modules/gtkconfig", "org.kde.GtkConfig.setGtkTheme", name)
+
+def t_kitty(p):
+    t = term_colors(p)
+    lines = [f"foreground {p['fg']}", f"background {p['bg0']}", f"selection_foreground {on(p['accent'])}",
+             f"selection_background {p['accent']}", f"url_color {p['accent2']}", f"cursor {p['accent']}",
+             f"cursor_text_color {p['bg0']}", f"active_border_color {p['accent']}",
+             f"inactive_border_color {p['border']}", f"bell_border_color {p['yellow']}",
+             f"active_tab_foreground {on(p['accent'])}", f"active_tab_background {p['accent']}",
+             f"inactive_tab_foreground {p['fgDim']}", f"inactive_tab_background {p['bg1']}",
+             f"tab_bar_background {p['bg0']}", f"mark1_background {p['accent2']}", f"mark2_background {p['accent']}"]
+    lines += [f"color{i} {c}" for i, c in enumerate(t)]
+    open(f"{HOME}/.config/kitty/kittyneon-colors.conf", "w").write("# erzeugt von kittyneon\n" + "\n".join(lines) + "\n")
+    run("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")
+
+DISCORD_CLIENTS = ["equibop", "vesktop"]
+
+def t_discord(p):
+    def shades(c):
+        return [light(c, -0.05 * i) for i in range(5)]
+    v = {"red": shades(p["red"]), "green": shades(p["green"]), "blue": shades(p["accent"]),
+         "yellow": shades(p["yellow"]), "purple": shades(p["accent2"])}
+    base = "\n".join(f"    --{k}-{i + 1}: {c};" for k, cs in v.items() for i, c in enumerate(cs))
+    css = f"""/**
+ * @name Kitty Neon (Midnight)
+ * @description Midnight-Theme von refact0r in den aktuellen kittyneon-Farben (wird automatisch erzeugt).
+ * @author kittyneon
+ * @version 1.0
+*/
+@import url("https://refact0r.github.io/midnight-discord/build/midnight.css");
+
+body {{
+    --font: "";
+    --code-font: "JetBrainsMono Nerd Font";
+    font-weight: 400;
+    --gap: 12px;
+    --divider-thickness: 4px;
+    --border-thickness: 1px;
+    --animations: on;
+    --list-item-transition: 0.2s ease;
+    --dms-icon-svg-transition: 0.4s ease;
+    --border-hover-transition: 0.2s ease;
+    --top-bar-height: var(--gap);
+    --top-bar-button-position: titlebar;
+    --top-bar-title-position: off;
+    --subtle-top-bar-title: off;
+    --custom-window-controls: on;
+    --window-control-size: 14px;
+    --custom-dms-icon: off;
+    --custom-dms-background: off;
+    --background-image: off;
+    --transparency-tweaks: off;
+    --remove-bg-layer: off;
+    --panel-blur: off;
+    --blur-amount: 12px;
+    --bg-floating: {p['bg1']};
+    --custom-chatbar: off;
+    --chatbar-height: 47px;
+    --small-user-panel: off;
+}}
+
+:root {{
+    --colors: on;
+    --text-0: {on(p['accent'])};
+    --text-1: {light(p['fg'], 0.04)};
+    --text-2: {p['fg']};
+    --text-3: {p['fgSoft']};
+    --text-4: {p['fgDim']};
+    --text-5: {light(p['fgDim'], -0.1)};
+    --bg-1: {p['bg3']};
+    --bg-2: {p['bg2']};
+    --bg-3: {p['bg0']};
+    --bg-4: {p['bg1']};
+    --hover: {rgba(p['fg'], 0.06)};
+    --active: {rgba(p['fg'], 0.1)};
+    --active-2: {rgba(p['fg'], 0.2)};
+    --message-hover: {rgba(p['fg'], 0.05)};
+    --accent-1: var(--blue-1);
+    --accent-2: var(--blue-2);
+    --accent-3: var(--blue-3);
+    --accent-4: var(--blue-4);
+    --accent-5: var(--blue-5);
+    --accent-new: {p['red']};
+    --mention: linear-gradient(to right, color-mix(in hsl, var(--blue-2), transparent 90%) 40%, transparent);
+    --mention-hover: linear-gradient(to right, color-mix(in hsl, var(--blue-2), transparent 95%) 40%, transparent);
+    --reply: linear-gradient(to right, color-mix(in hsl, var(--text-3), transparent 90%) 40%, transparent);
+    --reply-hover: linear-gradient(to right, color-mix(in hsl, var(--text-3), transparent 95%) 40%, transparent);
+    --online: var(--green-2);
+    --dnd: var(--red-2);
+    --idle: var(--yellow-2);
+    --streaming: var(--purple-2);
+    --offline: var(--text-4);
+    --border-light: {rgba(p['accent'], 0)};
+    --border: {rgba(p['accent'], 0.25)};
+    --button-border: {rgba(p['accent'], 0)};
+{base}
+}}
+"""
+    for c in DISCORD_CLIENTS:
+        d = f"{HOME}/.config/{c}/themes"
+        if os.path.isdir(f"{HOME}/.config/{c}"):
+            os.makedirs(d, exist_ok=True)
+            # Vencord-Ableger laden Theme-Dateien bei Änderung live neu
+            open(f"{d}/kittyneon.theme.css", "w").write(css)
+
+def spotify_xpui():
+    try:
+        for line in open(f"{HOME}/.config/spicetify/config-xpui.ini"):
+            if line.strip().startswith("spotify_path"):
+                return line.split("=", 1)[1].strip().rstrip("/") + "/Apps/xpui"
+    except Exception:
+        pass
+    return f"{HOME}/.local/share/spotify-launcher/install/usr/share/spotify/Apps/xpui"
+
+def spotify_colors(p):
+    return {
+        "text": p["fg"], "subtext": p["fgDim"], "main": p["bg1"], "main-elevated": p["bg2"],
+        "highlight": p["bg3"], "highlight-elevated": p["bg3"], "sidebar": p["bg0"], "player": p["bg0"],
+        "card": p["bg2"], "shadow": "#000000", "selected-row": p["fg"], "button": p["accent"],
+        "button-active": p["accent"], "button-disabled": p["border"], "tab-active": p["bg3"],
+        "notification": p["accent2"], "notification-error": p["red"], "misc": p["fgDim"],
+    }
+
+def t_spotify(p):
+    d = f"{HOME}/.config/spicetify/Themes/KittyNeon"
+    if not os.path.isdir(f"{HOME}/.config/spicetify"):
+        return
+    os.makedirs(d, exist_ok=True)
+    cols = spotify_colors(p)
+    # 1) Spicetify-Theme (für spätere 'spicetify apply' nach Spotify-Updates)
+    open(f"{d}/color.ini", "w").write("[Base]\n" + "".join(f"{k:<19}= {v.lstrip('#')}\n" for k, v in cols.items()))
+    if not os.path.exists(f"{d}/user.css"):
+        open(f"{d}/user.css", "w").write(
+            "/* Kitty Neon */\n.main-nowPlayingBar-container { border-top: 1px solid var(--spice-button); }\n")
+    # 2) Spotifys Farbdatei direkt schreiben (gilt beim nächsten Start) – gleiches Format wie Spicetify
+    css = ":root {\n" + "".join(f"    --spice-{k}: {v};\n" for k, v in cols.items()) + "\n"
+    css += "".join(f"    --spice-rgb-{k}: {rgbstr(v)};\n" for k, v in cols.items()) + "\n}\n"
+    xpui = spotify_xpui()
+    if os.path.isdir(xpui) and os.access(xpui, os.W_OK):
+        open(f"{xpui}/colors.css", "w").write(css)
+    # 3) sofort in die laufende Oberfläche setzen (ohne Neuladen) – nur mit aktiviertem Debug-Port
+    if not spotify_live_vars(cols):
+        spotify_restart_when_idle()
+
+def spotify_live_vars(cols):
+    import urllib.request
+    try:
+        targets = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=1))
+    except Exception:
+        return False
+    try:
+        from websockets.sync.client import connect
+        sets = "".join(f"s.setProperty('--spice-{k}','{v}');s.setProperty('--spice-rgb-{k}','{rgbstr(v)}');"
+                       for k, v in cols.items())
+        js = "(function(){var s=document.documentElement.style;" + sets + "})()"
+        done = False
+        for t in targets:
+            if t.get("type") == "page" and "xpui" in t.get("url", ""):
+                with connect(t["webSocketDebuggerUrl"], open_timeout=2) as ws:
+                    ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js}}))
+                    ws.recv(timeout=2)
+                done = True
+        return done
+    except Exception:
+        return False
+
+def colorizer_ids():
+    """Containment- und Applet-ID des Panel-Colorizer-Widgets aus der Plasma-Konfiguration."""
+    f = f"{HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+    cur = None
+    try:
+        for line in open(f):
+            m = re.match(r"\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]$", line.strip())
+            if m:
+                cur = m.groups()
+            elif cur and line.strip() == "plugin=luisbocanegra.panel.colorizer":
+                return cur
+    except Exception:
+        pass
+    return None, None
+
+def t_panel(p):
+    pres = f"{HOME}/.config/panel-colorizer/presets"
+    tint = load_state().get("tint", True) if p.get("name") == "Auto" else True
+    for name in ("KittyNeon Islands", "KittyNeon Flat"):
+        f = f"{pres}/{name}/settings.json"
+        if not os.path.exists(f):
+            continue
+        s = json.load(open(f))
+        g = s["globalSettings"]
+        if name.endswith("Islands"):
+            g["widgets"]["normal"]["backgroundColor"]["custom"] = p["bg0"]
+            # neutral: fast deckend, damit das Wallpaper nicht durchscheint
+            g["widgets"]["normal"]["backgroundColor"]["alpha"] = 0.72 if tint else 0.94
+            g["widgets"]["normal"]["border"]["color"]["custom"] = p["accent"]
+        else:
+            g["panel"]["normal"]["backgroundColor"]["custom"] = p["bg0"]
+            g["panel"]["normal"]["backgroundColor"]["alpha"] = 0.9 if tint else 0.97
+        fgc = {"enabled": True, "sourceType": 0, "custom": p["fg"], "alpha": 1}
+        g.setdefault("trayWidgets", {}).setdefault("normal", {}).update(enabled=True, foregroundColor=fgc)
+        g["widgets"].setdefault("normal", {})["foregroundColor"] = fgc
+        if not g["widgets"]["normal"].get("enabled"):
+            g["widgets"]["normal"]["enabled"] = True
+            g["widgets"]["normal"]["backgroundColor"] = {"enabled": False}
+        if name.endswith("Islands"):
+            g["widgets"]["normal"]["shadow"]["background"]["color"]["alpha"] = 0.15 if p.get("mode") == "light" else 0.5
+        json.dump(s, open(f, "w"), indent=1)
+    # aktuelles Preset (Inseln/Flach) direkt in die Widget-Konfiguration schreiben:
+    # Plasma übernimmt das live, und es überlebt einen Neustart (kein veralteter Zwischenstand).
+    cid, aid = colorizer_ids()
+    r = run("kreadconfig6", "--file", "plasma-org.kde.plasma.desktop-appletsrc", "--group", "Containments",
+            "--group", cid, "--group", "Applets", "--group", aid, "--group", "Configuration",
+            "--group", "General", "--key", "lastPreset") if cid else None
+    cur = (r.stdout.strip() if r else "") or f"{pres}/KittyNeon Islands"
+    if not os.path.exists(f"{cur}/settings.json"):
+        cur = f"{pres}/KittyNeon Islands"
+    g = json.load(open(f"{cur}/settings.json"))["globalSettings"]
+    plasma_script(f"""
+panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
+  if (w.type=="luisbocanegra.panel.colorizer"){{ w.currentConfigGroup=["General"];
+    w.writeConfig("globalSettings", {json.dumps(json.dumps(g))}); }}
+}});}});""")
+
+def t_plasma_widgets(p):
+    # Start menu logo (CachyOS logo in palette colors, if available) + visualizer colors
+    js = ""
+    tplf = f"{DATA}/templates/cachyos-cyber.svg"
+    if os.path.exists(tplf):
+        svg = (open(tplf).read().replace("@PURPLE@", p["purple"]).replace("@ACCENT@", p["accent"])
+               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", p["blue"]))
+        icodir = f"{HOME}/.local/share/icons/hicolor/scalable/apps"
+        os.makedirs(icodir, exist_ok=True)
+        h = hashlib.md5(svg.encode()).hexdigest()[:8]
+        for old in glob.glob(f"{icodir}/cachyos-cyber-*.svg"):
+            os.remove(old)
+        ico = f"{icodir}/cachyos-cyber-{h}.svg"
+        open(ico, "w").write(svg)
+        if os.path.exists(f"{HOME}/.config/fastfetch/kittyneon-logo.png") or os.path.isdir(f"{HOME}/.config/fastfetch"):
+            run("rsvg-convert", "-w", "512", "-h", "512", ico, "-o", f"{HOME}/.config/fastfetch/kittyneon-logo.png")
+        js += f"""
+panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
+  if (w.type=="org.kde.plasma.kickoff"){{ w.currentConfigGroup=["General"]; w.writeConfig("icon", {json.dumps(ico)}); }}
+}});}});"""
+    bars = json.dumps({"enabled": True, "sourceType": 2, "list": [p["accent"], p["accentSoft"], p["accent2"], light(p["accent2"], 0.15)],
+                       "smoothGradient": True, "colorsOrientation": 1, "alpha": 0.85})
+    js += f"""
+desktops().forEach(function(d){{ d.widgets().forEach(function(w){{
+  if (w.type=="luisbocanegra.audio.visualizer"){{ w.currentConfigGroup=["General"]; w.writeConfig("barColors", {json.dumps(bars)}); }}
+}});}});"""
+    plasma_script(js)
+
+ICON_HUES = ["blue", "cyan", "green", "lightblue", "orange", "pink", "purple", "red"]
+
+def t_icons(p):
+    if not os.path.exists(f"{DATA}/iconcolors/colors.json"):
+        return
+    cols = json.load(open(f"{DATA}/iconcolors/colors.json"))
+    if p.get("icons") in cols:
+        best = p["icons"]
+    else:
+        ha, la, sa = hls(p["accent"])
+        def dist(c):
+            h, l, s_ = hls(cols[c])
+            d = abs(h - ha)
+            return min(d, 1 - d)
+        best = min(ICON_HUES, key=dist) if sa > 0.25 else "grey"
+    name = f"KittyNeon-{best}" + ("" if p.get("mode") == "light" else "-dark")
+    run("/usr/lib/plasma-changeicons", name)
+
+def spotify_restart_when_idle():
+    """Spotify übernimmt neue Farben erst nach Neustart – nur wenn gerade nichts spielt."""
+    if not run("pgrep", "-u", str(os.getuid()), "-x", "spotify").stdout.strip():
+        return
+    st = run("qdbus6", "org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2",
+             "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player", "PlaybackStatus")
+    if st and st.stdout.strip() == "Playing":
+        # im Hintergrund auf Pause warten
+        subprocess.Popen([sys.argv[0], "_spotify-wait"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    run("pkill", "-u", str(os.getuid()), "-x", "spotify")
+    time.sleep(1.5)
+    subprocess.Popen(["spotify-launcher"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def cmd_spotify_wait(args):
+    lock = f"{DATA}/spotify-wait.lock"
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 4 * 3600:
+        return
+    open(lock, "w").write(str(os.getpid()))
+    try:
+        for _ in range(4 * 3600 // 5):
+            time.sleep(5)
+            st = run("qdbus6", "org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2",
+                     "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player", "PlaybackStatus")
+            if not st or st.returncode != 0 or st.stdout.strip() != "Playing":
+                spotify_restart_when_idle()
+                return
+    finally:
+        os.remove(lock)
+
+def t_steam(p):
+    """Steam (Millennium + Adwaita for Steam): Hell/Dunkel, Akzent und Flächen live über quick.css
+    (Millennium beobachtet die Datei). Adwaita nutzt light-dark()-Variablen, daher lesbar in beiden Modi."""
+    if not os.path.isdir(f"{HOME}/.local/share/Steam/millennium/themes/Adwaita-for-Steam"):
+        return
+    dark = p.get("mode") != "light"
+    v = {
+        "adw-color-scheme": "dark" if dark else "light",
+        "adw-system-accent": p["accent"],
+        "adw-window-bg": p["bg1"], "adw-window-fg": p["fg"],
+        "adw-view-bg": p["view"], "adw-view-fg": p["fg"],
+        "adw-headerbar-bg": p["bg0"], "adw-headerbar-fg": p["fg"], "adw-headerbar-backdrop": p["bg1"],
+        "adw-sidebar-bg": p["bg0"], "adw-sidebar-fg": p["fg"], "adw-sidebar-backdrop": p["bg1"],
+        "adw-secondary-sidebar-bg": p["bg1"], "adw-secondary-sidebar-fg": p["fg"], "adw-secondary-sidebar-backdrop": p["bg1"],
+        "adw-card-bg": p["bg2"], "adw-card-fg": p["fg"],
+        "adw-dialog-bg": p["bg2"], "adw-dialog-fg": p["fg"],
+        "adw-popover-bg": p["bg2"], "adw-popover-fg": p["fg"],
+        "adw-thumbnail-bg": p["bg3"], "adw-thumbnail-fg": p["fg"],
+    }
+    qcss = "/* erzeugt von kittyneon – setzt Adwaita-Farben live */\n:root {\n" + \
+           "".join(f"    --{k}: {c} !important;\n" for k, c in v.items()) + "}\n"
+    os.makedirs(f"{HOME}/.config/millennium", exist_ok=True)
+    open(f"{HOME}/.config/millennium/quick.css", "w").write(qcss)
+    cfgf = f"{HOME}/.config/millennium/config.json"
+    if os.path.exists(cfgf) and not run("pgrep", "-u", str(os.getuid()), "-x", "steam").stdout.strip():
+        cfg = json.load(open(cfgf))
+        cfg.setdefault("themes", {})["activeTheme"] = "Adwaita-for-Steam"
+        cfg.setdefault("general", {})["accentColor"] = p["accent"]
+        json.dump(cfg, open(cfgf, "w"), indent=2)
+
+def t_starship(p):
+    """Starship-Prompt: Palette 'neon' in ~/.config/starship.toml mit den aktuellen Farben füllen (wirkt ab dem nächsten Prompt)."""
+    f = f"{HOME}/.config/starship.toml"
+    if not os.path.exists(f):
+        return
+    vals = {"pink": p["accent"], "purple": p["purple"], "blue": p["blue"], "cyan": p["accent2"],
+            "green": p["green"], "yellow": p["yellow"], "red": p["red"],
+            "dark": on(p["accent"]), "dim": p["fgDim"], "text": p["fg"]}
+    if p.get("mode") == "light":
+        # auf hellem Terminal: farbige Schrift (ohne Hintergrund) dunkel genug halten
+        for key in ("blue", "cyan", "green", "yellow", "red"):
+            h, l, s_ = hls(vals[key]); vals[key] = fromhls(h, min(l, 0.36), max(s_, 0.75))
+    lines = open(f).read().split("\n")
+    out, inpal = [], False
+    for line in lines:
+        st = line.strip()
+        if st.startswith("["):
+            inpal = st == "[palettes.neon]"
+        elif inpal and "=" in st:
+            key = st.split("=")[0].strip()
+            if key in vals:
+                line = f'{key:<6} = "{vals[key]}"'
+        out.append(line)
+    open(f, "w").write("\n".join(out))
+
+TARGETS = [("KDE", t_kde), ("Icons", t_icons), ("Kitty", t_kitty), ("Panel", t_panel), ("Widgets", t_plasma_widgets),
+           ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam), ("Starship", t_starship)]
+
+FAST = {"KDE", "Kitty", "Panel", "Widgets", "Discord", "Spotify", "Starship"}  # Icons erst beim Übernehmen (Icon-Wechsel ist träge)
+
+PREVIEW = False
+
+def apply_palette(p, fast=False):
+    os.makedirs(f"{DATA}/generated", exist_ok=True)
+    json.dump(p, open(f"{DATA}/generated/current.json", "w"), indent=1)
+    for name, fn in TARGETS:
+        if fast and name not in FAST:
+            continue
+        try:
+            fn(p)
+            print(f"  ✓ {name}")
+        except Exception as e:
+            print(f"  ✗ {name}: {e}", file=sys.stderr)
+
+# ---------------------------------------------------------------- Befehle
+def set_wallpaper(path):
+    path = os.path.abspath(path)
+    run("plasma-apply-wallpaperimage", path)
+    run("kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+        "--group", "org.kde.image", "--group", "General", "--key", "Image", "file://" + path)
+    return path
+
+def cmd_apply(args):
+    st = load_state()
+    if args:
+        st["palette"], st["auto"] = args[0], False
+        save_state(st)
+    if st["auto"] and st["wallpaper"]:
+        apply_palette(palette_from_image(st["wallpaper"]))
+    else:
+        apply_palette(load_palette(st["palette"]))
+
+def cmd_wallpaper(args):
+    st = load_state()
+    st["wallpaper"] = set_wallpaper(args[0])
+    save_state(st)
+    if st["auto"]:
+        apply_palette(palette_from_image(st["wallpaper"]))
+
+def cmd_auto(args):
+    st = load_state()
+    mode = args[0] if args else "toggle"
+    st["auto"] = (not st["auto"]) if mode == "toggle" else (mode == "on")
+    save_state(st)
+    cmd_apply([])
+
+def cmd_preview(args):
+    """Vorschau: Wallpaper + (bei Auto) Farben anzeigen, ohne den Zustand zu speichern."""
+    global PREVIEW
+    PREVIEW = True
+    st = load_state()
+    set_wallpaper(args[0])
+    if st["auto"]:
+        apply_palette(palette_from_image(os.path.abspath(args[0])), fast=True)
+
+def cmd_revert(args):
+    """Vorschau verwerfen: gespeicherten Zustand wiederherstellen."""
+    st = load_state()
+    if st["wallpaper"]:
+        set_wallpaper(st["wallpaper"])
+    p = palette_from_image(st["wallpaper"]) if st["auto"] and st["wallpaper"] else load_palette(st["palette"])
+    apply_palette(p, fast=True)
+
+def cmd_tint(args):
+    st = load_state()
+    mode = args[0] if args else "toggle"
+    st["tint"] = (not st.get("tint", True)) if mode == "toggle" else (mode == "on")
+    save_state(st)
+    cmd_apply([])
+
+def cmd_status(args):
+    st = load_state()
+    walls = []
+    for d in WALLDIRS:
+        walls += sorted(f for f in glob.glob(f"{d}/*") if f.lower().endswith(IMG_EXT))
+    pals = []
+    for f in sorted(glob.glob(f"{PALDIR}/*.json")):
+        pj = json.load(open(f))
+        pals.append({"id": os.path.basename(f)[:-5], "name": pj.get("name"), "colors": [pj["bg0"], pj["accent"], pj["accent2"]]})
+    print(json.dumps(st | {"wallpapers": walls, "thumbs": {w: thumb(w) for w in walls}, "palettes": pals}))
+
+def thumb(path):
+    """Kleines Vorschaubild (640 px JPEG) im Cache, damit der Switcher flüssig bleibt."""
+    d = f"{HOME}/.cache/kittyneon/thumbs"
+    os.makedirs(d, exist_ok=True)
+    key = hashlib.md5(f"{path}:{os.path.getmtime(path)}".encode()).hexdigest()
+    out = f"{d}/{key}.jpg"
+    if not os.path.exists(out):
+        try:
+            from PIL import Image
+            im = Image.open(path).convert("RGB")
+            im.thumbnail((640, 360))
+            im.save(out, "JPEG", quality=88)
+        except Exception:
+            return path
+    return out
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd, args = sys.argv[1], sys.argv[2:]
+    if cmd not in ("status", "_spotify-wait"):
+        os.makedirs(DATA, exist_ok=True)
+        # Jede Anfrage bekommt eine Nummer; eine wartende Vorschau, die inzwischen überholt wurde, entfällt.
+        ticket = f"{os.getpid()}-{time.time()}"
+        open(f"{DATA}/latest", "w").write(ticket)
+        # Befehle strikt nacheinander ausführen (Vorschau/Zurücksetzen dürfen sich nicht überholen)
+        import fcntl
+        lockf = open(f"{DATA}/run.lock", "w")
+        fcntl.flock(lockf, fcntl.LOCK_EX)
+        if cmd == "preview" and open(f"{DATA}/latest").read() != ticket:
+            return
+    {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
+     "_spotify-wait": cmd_spotify_wait,
+     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint}[cmd](args)
+
+if __name__ == "__main__":
+    main()

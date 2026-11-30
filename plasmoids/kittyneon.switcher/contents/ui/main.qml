@@ -1,0 +1,404 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Effects
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PC3
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.kirigami as Kirigami
+
+PlasmoidItem {
+    id: root
+
+    readonly property string cli: "@HOME@/.local/bin/kittyneon"
+    property var st: ({ auto: false, palette: "", wallpaper: "", wallpapers: [], palettes: [] })
+    property bool busy: false
+    property string filter: ""
+    property bool previewed: false
+    property bool committed: false
+    property string previewPath: ""
+    property bool open: false
+    property double closedAt: 0
+
+    // Maße wie Caelestia (launcher.wallpaperWidth 280, Nachbarn 80 %, max. 9 Karten)
+    readonly property int wallWidth: 300
+    readonly property int pad: 12
+    readonly property int itemWidth: wallWidth * 0.8 + pad * 2
+    readonly property int maxItems: 9
+
+    // Liste nur neu aufbauen, wenn sich die Wallpaper wirklich ändern (sonst werden alle Karten neu erzeugt)
+    property var walls: []
+    property var thumbs: ({})
+    readonly property var shown: {
+        const f = filter.toLowerCase();
+        return walls.filter(w => f === "" || w.toLowerCase().split("/").pop().includes(f));
+    }
+
+    Plasmoid.icon: "color-management-symbolic"
+    preferredRepresentation: compactRepresentation
+    activationTogglesExpanded: false
+    fullRepresentation: Item { Layout.maximumWidth: 1; Layout.maximumHeight: 1 }
+    onExpandedChanged: if (expanded) expanded = false
+    Connections {
+        target: Plasmoid
+        function onActivated() {
+            if (!root.open && Date.now() - root.closedAt < 400) return;
+            root.open = !root.open;
+        }
+    }
+    toolTipMainText: "Wallpaper & Colors"
+    toolTipSubText: "Meta+Space"
+
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+    function exec(cmd) { busy = true; runner.connectSource(cmd); }
+    function refresh() { runner.connectSource(cli + " status"); }
+    function nice(path) {
+        return path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+    }
+
+    P5Support.DataSource {
+        id: runner
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            if (source.endsWith(" status")) {
+                try {
+                    const d = JSON.parse(data["stdout"]);
+                    if (JSON.stringify(d.wallpapers) !== JSON.stringify(root.walls)) root.walls = d.wallpapers;
+                    root.thumbs = d.thumbs || {};
+                    root.st = d;
+                } catch (e) { console.warn(e); }
+            } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert")) {
+                // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern
+                if (root.open) { dlg.requestActivate(); search.forceActiveFocus(); }
+            } else {
+                root.busy = false;
+                root.refresh();
+            }
+        }
+    }
+
+    Component.onCompleted: refresh()
+    // Tastenkürzel/Klick öffnen unser eigenes, mittig platziertes Fenster statt des Plasma-Popups
+    onOpenChanged: {
+        if (open) {
+            filter = ""; previewed = false; committed = false; previewPath = "";
+            refresh();
+        } else {
+            previewTimer.stop();
+            if (previewed && !committed) runner.connectSource(cli + " revert");
+            previewed = false;
+        }
+    }
+
+    function preview(path) {
+        if (!open || committed) return;
+        previewPath = path;
+        previewTimer.restart();
+    }
+    function commit(path) {
+        previewTimer.stop();
+        committed = true;
+        exec(cli + " wallpaper " + q(path));
+        open = false;
+    }
+
+    // Fokus-Wächter: holt den Tastaturfokus zurück, falls ein Theme-Wechsel ihn verschiebt
+    Timer {
+        interval: 400
+        repeat: true
+        running: root.open
+        onTriggered: {
+            if (!dlg.active) dlg.requestActivate();
+            if (!search.activeFocus) search.forceActiveFocus();
+        }
+    }
+
+    Timer {
+        id: previewTimer
+        interval: 550
+        onTriggered: {
+            if (root.previewPath === "") return;
+            if (root.previewPath === root.st.wallpaper && !root.previewed) return;
+            root.previewed = true;
+            runner.connectSource(root.cli + " preview " + root.q(root.previewPath));
+        }
+    }
+
+    compactRepresentation: MouseArea {
+        Layout.minimumWidth: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing * 2
+        Layout.maximumWidth: Layout.minimumWidth
+        hoverEnabled: true
+        onClicked: root.open = !root.open
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: Kirigami.Units.iconSizes.small
+            height: width
+            opacity: parent.containsMouse || root.open ? 1 : 0.6
+            source: "/usr/share/icons/breeze-dark/actions/22/color-management-symbolic.svg"
+            isMask: true
+            color: Kirigami.Theme.textColor
+            active: parent.containsMouse
+        }
+    }
+
+    PlasmaCore.Dialog {
+        id: dlg
+        visible: root.open
+        location: PlasmaCore.Types.Floating
+        flags: Qt.WindowStaysOnTopHint
+        hideOnWindowDeactivate: true
+        readonly property rect scr: Plasmoid.containment.screenGeometry
+        x: scr.x + Math.round((scr.width - width) / 2)
+        y: scr.y + scr.height - height - 72
+        onVisibleChanged: {
+            if (visible) {
+                requestActivate();
+                mainItem.forceActiveFocus();
+                search.forceActiveFocus();
+            } else {
+                root.closedAt = Date.now();
+                root.open = false;
+            }
+        }
+        mainItem: FocusScope {
+            id: full
+
+            // ungerade Anzahl, damit die aktuelle Karte in der Mitte steht
+            readonly property int numItems: {
+                const screenW = Screen.width > 0 ? Screen.width : 1920;
+                const fit = Math.floor((screenW - 160) / root.itemWidth);
+                let v = Math.min(fit, root.maxItems, root.shown.length);
+                if (v === 2) return 1;
+                if (v > 1 && v % 2 === 0) return v - 1;
+                return Math.max(v, 1);
+            }
+
+            width: Math.max(Kirigami.Units.gridUnit * 30, numItems * root.itemWidth)
+            readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 2 + 28
+            height: cardsHeight + 44 + root.pad
+            focus: true
+
+            function step(d) {
+                view.moved = true;
+                if (d > 0) view.incrementCurrentIndex(); else view.decrementCurrentIndex();
+            }
+
+            Keys.onLeftPressed: step(-1)
+            Keys.onRightPressed: step(1)
+            Keys.onReturnPressed: view.applyCurrent()
+            Keys.onEnterPressed: view.applyCurrent()
+            Keys.onEscapePressed: root.open = false
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 0
+
+                PathView {
+                    id: view
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: Math.min(full.numItems, count) * root.itemWidth
+                    Layout.preferredHeight: full.cardsHeight
+                    model: root.shown
+                    pathItemCount: full.numItems
+                    cacheItemCount: 4
+                    snapMode: PathView.SnapToItem
+                    preferredHighlightBegin: 0.5
+                    preferredHighlightEnd: 0.5
+                    highlightRangeMode: PathView.StrictlyEnforceRange
+                    highlightMoveDuration: 300
+
+                    property bool moved: false
+
+                    function applyCurrent() {
+                        if (root.shown.length) root.commit(root.shown[currentIndex]);
+                    }
+                    function syncToCurrent() {
+                        const i = root.shown.indexOf(root.st.wallpaper);
+                        if (i >= 0 && root.filter === "" && !moved) currentIndex = i;
+                    }
+                    Component.onCompleted: syncToCurrent()
+                    Connections {
+                        target: root
+                        function onStChanged() { view.syncToCurrent(); }
+                    }
+                    onCurrentIndexChanged: if (moved && root.shown.length) root.preview(root.shown[currentIndex])
+
+                    path: Path {
+                        startY: view.height / 2
+                        PathAttribute { name: "z"; value: 0 }
+                        PathLine { x: view.width / 2; relativeY: 0 }
+                        PathAttribute { name: "z"; value: 1 }
+                        PathLine { x: view.width; relativeY: 0 }
+                    }
+
+                    WheelHandler {
+                        onWheel: ev => full.step(ev.angleDelta.y > 0 ? -1 : 1)
+                    }
+
+                    delegate: Item {
+                        id: card
+                        required property var modelData
+                        required property int index
+                        readonly property bool isCurrent: PathView.isCurrentItem
+                        readonly property bool isActive: modelData === root.st.wallpaper
+
+                        width: root.wallWidth + root.pad * 2
+                        height: img.height + label.height + root.pad * 2 + 4
+                        z: PathView.z ?? 0
+                        scale: isCurrent ? 1 : (PathView.onPath ? 0.8 : 0)
+                        opacity: PathView.onPath ? 1 : 0
+                        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                        // Schatten unter der aktuellen Karte
+                        RectangularShadow {
+                            anchors.fill: img
+                            radius: img.radius
+                            blur: 24
+                            spread: 2
+                            offset.y: 4
+                            color: Qt.rgba(0, 0, 0, 0.45)
+                            opacity: card.isCurrent ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                        }
+
+                        Rectangle {
+                            id: img
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: root.pad
+                            width: root.wallWidth
+                            height: width * 9 / 16
+                            radius: 16
+                            color: Kirigami.Theme.alternateBackgroundColor
+                            clip: true
+
+                            // abgerundetes Bild ohne teure Grafik-Maske
+                            Kirigami.ShadowedImage {
+                                id: pic
+                                anchors.fill: parent
+                                radius: img.radius
+                                color: "transparent"
+                                source: "file://" + (root.thumbs[card.modelData] || card.modelData)
+                                sourceSize.width: 640
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: img.radius
+                                color: "transparent"
+                                border.width: card.isActive ? 3 : 0
+                                border.color: Kirigami.Theme.highlightColor
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: img.radius
+                                color: Kirigami.Theme.textColor
+                                opacity: ma.containsMouse && !card.isCurrent ? 0.08 : 0
+                            }
+                        }
+
+                        PC3.Label {
+                            id: label
+                            anchors.top: img.bottom
+                            anchors.topMargin: 4
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: img.width - root.pad * 2
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: root.nice(card.modelData)
+                            font.weight: card.isCurrent ? Font.DemiBold : Font.Normal
+                        }
+
+                        MouseArea {
+                            id: ma
+                            anchors.fill: img
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (card.isCurrent) view.applyCurrent();
+                                else { view.moved = true; view.currentIndex = card.index; }
+                            }
+                        }
+                    }
+
+                    PC3.Label {
+                        anchors.centerIn: parent
+                        visible: view.count === 0
+                        text: root.st.wallpapers.length ? "No wallpapers found" : "Put some wallpapers in ~/Pictures/Wallpapers"
+                        opacity: 0.7
+                    }
+                }
+
+                // Suchleiste unten, wie im Caelestia-Launcher
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 44
+                    Layout.leftMargin: root.pad
+                    Layout.rightMargin: root.pad
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.SearchField {
+                        id: search
+                        Layout.fillWidth: true
+                        placeholderText: "Search wallpapers…"
+                        onTextChanged: { root.filter = text; view.moved = true; view.currentIndex = 0; }
+                        Keys.onLeftPressed: full.step(-1)
+                        Keys.onRightPressed: full.step(1)
+                        Keys.onReturnPressed: view.applyCurrent()
+                        Keys.onEnterPressed: view.applyCurrent()
+                        Keys.onEscapePressed: root.open = false
+                    }
+                    PC3.Switch {
+                        text: "Colors from wallpaper"
+                        checked: root.st.auto
+                        enabled: !root.busy
+                        onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
+                    }
+                    PC3.Switch {
+                        text: "Tint surfaces"
+                        checked: root.st.tint !== false
+                        enabled: !root.busy && root.st.auto
+                        onToggled: root.exec(root.cli + " tint " + (checked ? "on" : "off"))
+                        PC3.ToolTip { text: "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream." }
+                    }
+                    Repeater {
+                        model: root.st.palettes
+                        delegate: PC3.ToolButton {
+                            required property var modelData
+                            checkable: true
+                            checked: !root.st.auto && root.st.palette === modelData.id
+                            enabled: !root.busy
+                            PC3.ToolTip { text: "Fixed palette: " + modelData.name }
+                            contentItem: Row {
+                                spacing: 3
+                                Repeater {
+                                    model: modelData.colors
+                                    Rectangle {
+                                        required property var modelData
+                                        width: 12; height: 12; radius: 6; color: modelData
+                                        border.width: 1; border.color: Qt.rgba(0.5, 0.5, 0.5, 0.4)
+                                    }
+                                }
+                            }
+                            onClicked: root.exec(root.cli + " apply " + modelData.id)
+                        }
+                    }
+                    PC3.ToolButton {
+                        icon.name: "folder-open"
+                        onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
+                        PC3.ToolTip { text: "Open wallpaper folder" }
+                    }
+                    PC3.BusyIndicator {
+                        running: root.busy; visible: root.busy
+                        implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth
+                    }
+                }
+            }
+            Component.onCompleted: search.forceActiveFocus()
+        }
+    }
+}

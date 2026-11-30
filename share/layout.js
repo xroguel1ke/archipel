@@ -1,0 +1,104 @@
+// Kitty Neon – Plasma layout (run via org.kde.PlasmaShell.evaluateScript)
+// Placeholders replaced by install.sh: @PRESETS@ @WANT_PANEL@ @WANT_DESKTOP@
+
+var presets = "@PRESETS@";
+
+if (@WANT_PANEL@) {
+    // keep the pinned apps of the existing task manager
+    var launchers = "";
+    panels().forEach(function (p) {
+        p.widgets().forEach(function (w) {
+            if (launchers === "" && (w.type == "org.kde.plasma.icontasks" || w.type == "org.kde.plasma.taskmanager")) {
+                w.currentConfigGroup = ["General"];
+                launchers = String(w.readConfig("launchers", ""));
+            }
+        });
+    });
+    panels().forEach(function (p) { p.remove(); });
+
+    var p = new Panel;
+    p.location = "bottom";
+    p.height = 46;
+    p.floating = true;
+    p.alignment = "center";
+    p.lengthMode = "fill";
+
+    // left island: launcher + media
+    var k = p.addWidget("org.kde.plasma.kickoff");
+    k.currentConfigGroup = ["Shortcuts"];
+    k.writeConfig("global", "Alt+F1");
+    var m = p.addWidget("plasmusic-toolbar");
+    if (m) {
+        m.currentConfigGroup = ["General"];
+        m.writeConfig("maxSongWidthInPanel", 170);
+        m.writeConfig("useAlbumCoverAsPanelIcon", true);
+        m.writeConfig("albumCoverRadius", 6);
+        m.writeConfig("showWhenNoMedia", true);
+        m.writeConfig("noMediaText", "Nothing playing");
+    }
+    p.addWidget("org.kde.plasma.panelspacer");
+
+    // middle island: dock
+    var t = p.addWidget("org.kde.plasma.icontasks");
+    t.currentConfigGroup = ["General"];
+    if (launchers !== "") t.writeConfig("launchers", launchers);
+    t.writeConfig("iconSpacing", 2);
+    p.addWidget("org.kde.plasma.panelspacer");
+
+    // right island: wallpaper switcher, tray, clock
+    var sw = p.addWidget("kittyneon.switcher");
+    if (sw) { sw.currentConfigGroup = ["Shortcuts"]; sw.writeConfig("global", "Meta+Space"); }
+    p.addWidget("org.kde.plasma.systemtray");
+    var c = p.addWidget("org.kde.plasma.digitalclock");
+    c.currentConfigGroup = ["Appearance"];
+    c.writeConfig("showDate", false);
+    c.writeConfig("autoFontAndSize", false);
+    c.writeConfig("fontFamily", "Orbitron");
+    c.writeConfig("fontWeight", 600);
+    c.writeConfig("fontSize", 14);
+
+    // Panel Colorizer: islands normally, flat bar when a window is maximized
+    var pc = p.addWidget("luisbocanegra.panel.colorizer");
+    if (pc) {
+        pc.currentConfigGroup = ["General"];
+        pc.writeConfig("isEnabled", true);
+        pc.writeConfig("hideWidget", true);
+        pc.writeConfig("islandsEnabled", true);
+        pc.writeConfig("islandSeparatorWidget", "org.kde.plasma.panelspacer");
+        pc.writeConfig("animatePropertyChanges", true);
+        pc.writeConfig("animationDuration", 300);
+        pc.writeConfig("enableDBusService", true);
+        pc.writeConfig("presetAutoloading", JSON.stringify({
+            enabled: true, filterByScreen: true,
+            normal: presets + "KittyNeon Islands",
+            floating: presets + "KittyNeon Islands",
+            maximized: presets + "KittyNeon Flat",
+            fullscreenWindow: presets + "KittyNeon Flat"
+        }));
+    }
+}
+
+if (@WANT_DESKTOP@) {
+    var d = desktops()[0];
+    var g = screenGeometry(d.screen);
+    d.widgets().forEach(function (w) {
+        if (["org.kde.plasma.digitalclock", "org.kde.plasma.systemmonitor", "kittyneon.clock",
+             "kittyneon.sysinfo", "luisbocanegra.audio.visualizer"].indexOf(w.type) >= 0) w.remove();
+    });
+    d.addWidget("kittyneon.sysinfo", 32, 32, 340, 112);
+    d.addWidget("kittyneon.clock", Math.round(g.width / 2 - 300), 26, 600, 150);
+    var vh = 388, vy = Math.round((g.height - 60) / 2 - vh / 2);
+    ["left", "right"].forEach(function (side) {
+        var v = d.addWidget("luisbocanegra.audio.visualizer", side == "left" ? 0 : g.width - 256, vy, 256, vh);
+        if (!v) return;
+        v.currentConfigGroup = ["General"];
+        v.writeConfig("orientation", side == "left" ? 2 : 3);
+        v.writeConfig("visualizerStyle", 2);
+        v.writeConfig("barCount", 32);
+        v.writeConfig("barWidth", 6);
+        v.writeConfig("barGap", 6);
+        v.writeConfig("blockHeight", 4);
+        v.writeConfig("desktopWidgetBg", 0);
+        v.writeConfig("hideWhenIdle", true);
+    });
+}

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Kitty Neon for KDE Plasma 6 – uninstaller: restores the backup made by install.sh
+# Usage: ./uninstall.sh            interactive
+#        ./uninstall.sh --defaults  restore config, keep packages (no prompts)
+set -uo pipefail
+STATE="$HOME/.local/share/kitty-neon-kde"
+DEFAULTS=0; [[ "${1:-}" == "--defaults" ]] && DEFAULTS=1
+say() { printf '\e[38;5;205m==>\e[0m %s\n' "$*"; }
+ok()  { printf '  \e[32m✓\e[0m %s\n' "$*"; }
+
+[[ -f "$STATE/backup.tar" ]] || { echo "No Kitty Neon backup found in $STATE – nothing to undo."; exit 1; }
+say "Restoring your configuration from before Kitty Neon"
+
+# Spotify: remove Spicetify patches first (needs the spicetify config that we are about to restore)
+command -v spicetify >/dev/null && { pkill -u "$USER" -x spotify; spicetify restore >/dev/null 2>&1 && ok "Spotify unpatched"; }
+
+systemctl --user stop plasma-plasmashell.service 2>/dev/null || kquitapp6 plasmashell 2>/dev/null
+sleep 1
+while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/missing.txt"
+while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/existed.txt"
+tar -xpf "$STATE/backup.tar" -C "$HOME"
+rm -rf "$HOME/.local/share/icons/KittyNeon-"* "$HOME/.local/share/icons/hicolor/scalable/apps/cachyos-cyber-"*.svg
+[[ -f "$STATE/vesktop-minimized.desktop.disabled" ]] && mv "$STATE/vesktop-minimized.desktop.disabled" "$HOME/.config/autostart/vesktop-minimized.desktop"
+ok "Configuration restored"
+
+# system files (pacman hook for Millennium)
+if [[ -f "$STATE/system-files.txt" ]]; then
+    while read -r f; do [[ -n "$f" ]] && sudo rm -f "$f"; done < "$STATE/system-files.txt"; ok "System files removed"
+fi
+
+systemctl --user start plasma-plasmashell.service 2>/dev/null || (plasmashell >/dev/null 2>&1 &)
+qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1
+ok "Plasma restarted"
+
+# packages
+if [[ -s "$STATE/packages-installed.txt" ]]; then
+    mapfile -t PK < <(sort -u "$STATE/packages-installed.txt" | while read -r p; do pacman -Q "$p" >/dev/null 2>&1 && echo "$p"; done)
+    if (( ${#PK[@]} )); then
+        echo; echo "  Packages installed by Kitty Neon: ${PK[*]}"
+        ans=n; (( DEFAULTS )) || read -r -p "  Remove them too? [y/N] " ans
+        if [[ "$ans" =~ ^[YyJj] ]]; then
+            sudo pacman -Rns --noconfirm "${PK[@]}" && ok "Packages removed"
+        fi
+    fi
+fi
+
+# keep the state dir only if the user wants to re-install with the same original backup
+rm -rf "$STATE"
+echo; say "Kitty Neon removed. Log out and back in once so every app uses the restored look."
+echo "  Generated wallpapers in your Pictures/Wallpapers folder were kept – delete them if you like."

@@ -1,0 +1,165 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# ── Neon Night ─────────────────────────────────────────────
+#  Zeile 1:  ╭─ ( OS user ▶ ~/ordner )  ( branch) !1 ?2   py 3.14 ......  3s  18:42
+#  Zeile 2:  ╰─❯
+palette = "neon"
+add_newline = true
+command_timeout = 800
+
+format = """
+[╭─](fg:dim)\
+[](fg:pink)\
+$os\
+$username\
+[](fg:pink bg:purple)\
+$directory\
+[](fg:purple)\
+$git_branch\
+$git_status\
+$c\
+$rust\
+$golang\
+$nodejs\
+$python\
+$java\
+$docker_context\
+$fill\
+$status\
+$cmd_duration\
+$jobs\
+$time
+[╰─](fg:dim)$character"""
+
+[palettes.neon]
+pink   = "#ff29a6"
+purple = "#ff293f"
+blue   = "#2965ff"
+cyan   = "#531aff"
+green  = "#29fff2"
+yellow = "#ffbd29"
+red    = "#ff295a"
+dark   = "#ffffff"
+dim    = "#a98e9e"
+text   = "#f8e7f1"
+
+[fill]
+symbol = " "
+
+[os]
+disabled = false
+style = "bg:pink fg:dark"
+format = "[$symbol]($style)"
+
+[os.symbols]
+Arch = " "
+CachyOS = " "
+Linux = " "
+
+[username]
+show_always = true
+style_user = "bg:pink fg:dark bold"
+style_root = "bg:red fg:dark bold"
+format = "[$user ]($style)"
+
+[directory]
+style = "bg:purple fg:dark bold"
+format = "[ $path ]($style)[$read_only]($read_only_style)"
+read_only = " "
+read_only_style = "bg:purple fg:red"
+truncation_length = 3
+truncation_symbol = "…/"
+home_symbol = " ~"
+
+[directory.substitutions]
+"Documents" = " Dokumente"
+"Dokumente" = " Dokumente"
+"Downloads" = " Downloads"
+"Music" = " Musik"
+"Musik" = " Musik"
+"Pictures" = " Bilder"
+"Bilder" = " Bilder"
+"Videos" = " Videos"
+
+# Git als eigene blaue Kapsel – erscheint nur in Git-Ordnern
+[git_branch]
+symbol = ""
+style = "bg:blue fg:dark bold"
+format = " [](fg:blue)[$symbol $branch]($style)[](fg:blue)"
+
+[git_status]
+style = "fg:blue bold"
+format = "( [$all_status$ahead_behind]($style))"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕⇡${ahead_count}⇣${behind_count}"
+conflicted = "="
+untracked = "?${count}"
+modified = "!${count}"
+staged = "+${count}"
+deleted = "✘${count}"
+stashed = " "
+
+# Programmiersprachen – erscheinen nur in passenden Projekten
+[c]
+symbol = ""
+style = "fg:cyan"
+format = " [$symbol ($version)]($style)"
+
+[rust]
+symbol = ""
+style = "fg:cyan"
+format = " [$symbol ($version)]($style)"
+
+[golang]
+symbol = ""
+style = "fg:cyan"
+format = " [$symbol ($version)]($style)"
+
+[nodejs]
+symbol = ""
+style = "fg:green"
+format = " [$symbol ($version)]($style)"
+
+[python]
+symbol = ""
+style = "fg:yellow"
+format = " [$symbol ($version)( \\($virtualenv\\))]($style)"
+
+[java]
+symbol = ""
+style = "fg:red"
+format = " [$symbol ($version)]($style)"
+
+[docker_context]
+symbol = ""
+style = "fg:blue"
+format = " [$symbol $context]($style)"
+
+[status]
+disabled = false
+symbol = ""
+style = "fg:red bold"
+format = "[$symbol $status ]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "fg:yellow"
+format = "[ $duration ]($style)"
+show_notifications = false
+
+[jobs]
+symbol = " "
+style = "fg:purple bold"
+format = "[$symbol$number ]($style)"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg:cyan"
+format = "[ $time]($style)"
+
+[character]
+success_symbol = "[❯](bold fg:pink)"
+error_symbol = "[❯](bold fg:red)"
+vimcmd_symbol = "[❮](bold fg:green)"

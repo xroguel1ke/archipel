@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Vor dem Steam-Start: Freundesliste beim Start nicht wiederherstellen (bFriendsListVisible=false)."""
+import glob, os, re
+for f in glob.glob(os.path.expanduser("~/.local/share/Steam/userdata/*/config/localconfig.vdf")):
+    s = open(f, encoding="utf-8", errors="surrogateescape").read()
+    n = re.sub(r'(\\"bFriendsListVisible\\":)true', r"\1false", s)
+    if n != s:
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(n)

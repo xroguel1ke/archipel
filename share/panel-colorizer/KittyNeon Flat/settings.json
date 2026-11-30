@@ -1,0 +1,56 @@
+{
+ "globalSettings": {
+  "panel": {
+   "normal": {
+    "enabled": true,
+    "blurBehind": true,
+    "backgroundColor": {
+     "enabled": true,
+     "sourceType": 0,
+     "custom": "#160c11",
+     "alpha": 0.9
+    },
+    "radius": {
+     "enabled": false
+    },
+    "border": {
+     "enabled": false
+    }
+   }
+  },
+  "widgets": {
+   "normal": {
+    "enabled": true,
+    "spacing": 4,
+    "foregroundColor": {
+     "enabled": true,
+     "sourceType": 0,
+     "custom": "#f8e7f1",
+     "alpha": 1
+    },
+    "backgroundColor": {
+     "enabled": false
+    }
+   }
+  },
+  "trayWidgets": {
+   "normal": {
+    "enabled": true,
+    "foregroundColor": {
+     "enabled": true,
+     "sourceType": 0,
+     "custom": "#f8e7f1",
+     "alpha": 1
+    }
+   }
+  },
+  "nativePanel": {
+   "background": {
+    "enabled": true,
+    "opacity": 0,
+    "shadow": false
+   },
+   "fillAreaOnDeFloat": true
+  }
+ }
+}

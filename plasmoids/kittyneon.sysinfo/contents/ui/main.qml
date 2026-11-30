@@ -1,0 +1,73 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Effects
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PC3
+import org.kde.ksysguard.sensors as Sensors
+import org.kde.kirigami as Kirigami
+
+PlasmoidItem {
+    id: root
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    preferredRepresentation: fullRepresentation
+
+    function gib(b) { return (b / 1073741824).toFixed(1).replace(".", ","); }
+    function n(v) { return Math.round(v || 0); }
+    function uptime(s) {
+        s = s || 0;
+        return Math.floor(s / 3600) + "h " + String(Math.floor((s % 3600) / 60)).padStart(2, "0") + "m";
+    }
+
+    Sensors.Sensor { id: cpu;   sensorId: "cpu/all/usage";              updateRateLimit: 2000 }
+    Sensors.Sensor { id: cpuT;  sensorId: "cpu/all/averageTemperature"; updateRateLimit: 2000 }
+    Sensors.Sensor { id: gpu;   sensorId: "gpu/gpu0/usage";             updateRateLimit: 2000 }
+    Sensors.Sensor { id: gpuT;  sensorId: "gpu/gpu0/temperature";       updateRateLimit: 2000 }
+    Sensors.Sensor { id: vram;  sensorId: "gpu/gpu0/usedVram";          updateRateLimit: 2000 }
+    Sensors.Sensor { id: vramT; sensorId: "gpu/gpu0/totalVram";         updateRateLimit: 60000 }
+    Sensors.Sensor { id: ram;   sensorId: "memory/physical/used";       updateRateLimit: 2000 }
+    Sensors.Sensor { id: ramT;  sensorId: "memory/physical/total";      updateRateLimit: 60000 }
+    Sensors.Sensor { id: up;    sensorId: "os/system/uptime";           updateRateLimit: 30000 }
+
+    fullRepresentation: Item {
+        Layout.preferredWidth: grid.implicitWidth + 16
+        Layout.preferredHeight: grid.implicitHeight + 16
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.minimumHeight: Layout.preferredHeight
+
+        GridLayout {
+            id: grid
+            anchors.centerIn: parent
+            columns: 3
+            columnSpacing: 10
+            rowSpacing: 4
+            visible: false
+
+            component Dot: Rectangle { width: 4; height: 14; radius: 2 }
+            component Lbl: PC3.Label {
+                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.weight: Font.Bold
+                color: Kirigami.Theme.textColor
+            }
+            component Val: PC3.Label {
+                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.weight: Font.Medium
+                color: Kirigami.Theme.textColor
+            }
+
+            Dot { color: Kirigami.Theme.highlightColor }     Lbl { text: "CPU" } Val { text: root.n(cpu.value) + "% · " + root.n(cpuT.value) + "°C" }
+            Dot { color: Kirigami.Theme.linkColor }          Lbl { text: "GPU" } Val { text: root.n(gpu.value) + "% · " + root.n(gpuT.value) + "°C · " + root.gib(vram.value) + "/" + root.gib(vramT.value) + " GiB" }
+            Dot { color: Kirigami.Theme.positiveTextColor }  Lbl { text: "RAM" } Val { text: root.gib(ram.value) + "/" + root.gib(ramT.value) + " GiB" }
+            Dot { color: Kirigami.Theme.neutralTextColor }   Lbl { text: "UP" }  Val { text: root.uptime(up.value) }
+        }
+        // weicher Lichthof in der Gegenfarbe zur Schrift – lesbar auf jedem Wallpaper, ohne Kasten
+        MultiEffect {
+            anchors.fill: grid
+            source: grid
+            shadowEnabled: true
+            shadowColor: Kirigami.Theme.backgroundColor
+            shadowBlur: 0.6
+            shadowOpacity: 0.9
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+        }
+    }
+}
