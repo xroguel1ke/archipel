@@ -8,7 +8,7 @@
   kittyneon preview IMAGE       preview without saving   kittyneon revert   undo preview
   kittyneon widget NAME on|off  desktop widgets: visualizer, sysinfo, clock
   kittyneon weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
-  kittyneon style NAME          color style: neon, vibrant, material, pastel, muted
+  kittyneon style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
   kittyneon status              state as JSON (for the switcher)
 """
 import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, time
@@ -107,41 +107,53 @@ def palette_from_image(path):
     hb = (max(range(36), key=lambda i: dark[i]) + 0.5) / 36 if mode == "dark" else h1
     return build_palette(h1, h2, hb, mode, load_state().get("tint", True))
 
-# Color styles: how strong/bright the wallpaper-derived colors are.
-#   s = accent saturation, l = accent lightness (dark mode, light mode), harm = pull of base colors
-#   towards the accent, tint = how strongly surfaces take on the accent hue (with "Tint surfaces" on)
+# Color styles, modeled after Material You scheme variants (as used by Caelestia).
+#   s / l      : accent saturation / lightness per mode (dark, light)
+#   dh         : hue shift of the main accent (fraction of the color wheel)
+#   a2         : second accent – None = second wallpaper hue, otherwise hue offset from the main accent
+#   harm       : how strongly base colors (red/green/…) are pulled towards the accent
+#   tint       : how strongly surfaces take on the accent hue (with "Tint surfaces" on)
+#   term_s     : saturation of terminal / status colors
 STYLES = {
-    "neon":     dict(label="Neon",     s=1.00, l=(0.58, 0.46), l2=(0.55, 0.42), harm=0.15, tint=1.00, term_s=1.00),
-    "vibrant":  dict(label="Vibrant",  s=0.82, l=(0.62, 0.44), l2=(0.60, 0.40), harm=0.22, tint=0.85, term_s=0.85),
-    "material": dict(label="Material", s=0.55, l=(0.74, 0.40), l2=(0.72, 0.38), harm=0.35, tint=0.75, term_s=0.60),
-    "pastel":   dict(label="Pastel",   s=0.60, l=(0.80, 0.58), l2=(0.78, 0.54), harm=0.30, tint=0.55, term_s=0.55),
-    "muted":    dict(label="Muted",    s=0.30, l=(0.64, 0.42), l2=(0.62, 0.40), harm=0.40, tint=0.35, term_s=0.35),
+    "neon":       dict(label="Neon",        s=(1.00, 0.95), l=(0.58, 0.46), l2=(0.55, 0.42), dh=0.0,   a2=None,  harm=0.15, tint=1.00, term_s=1.00),
+    "tonalspot":  dict(label="Tonal Spot",  s=(0.45, 0.50), l=(0.76, 0.40), l2=(0.74, 0.38), dh=0.0,   a2=0.167, harm=0.35, tint=0.80, term_s=0.55),
+    "vibrant":    dict(label="Vibrant",     s=(0.95, 0.90), l=(0.66, 0.42), l2=(0.62, 0.40), dh=0.0,   a2=0.08,  harm=0.25, tint=1.00, term_s=0.90),
+    "expressive": dict(label="Expressive",  s=(0.70, 0.70), l=(0.72, 0.42), l2=(0.70, 0.40), dh=0.667, a2=0.333, harm=0.30, tint=0.90, term_s=0.75),
+    "fruitsalad": dict(label="Fruit Salad", s=(0.85, 0.85), l=(0.68, 0.44), l2=(0.66, 0.42), dh=-0.139, a2=0.25, harm=0.05, tint=0.90, term_s=1.00),
+    "rainbow":    dict(label="Rainbow",     s=(0.80, 0.80), l=(0.70, 0.44), l2=(0.66, 0.42), dh=0.0,   a2=None,  harm=0.0,  tint=0.00, term_s=1.00),
+    "neutral":    dict(label="Neutral",     s=(0.22, 0.25), l=(0.72, 0.40), l2=(0.70, 0.38), dh=0.0,   a2=0.167, harm=0.45, tint=0.35, term_s=0.35),
+    "monochrome": dict(label="Monochrome",  s=(0.00, 0.00), l=(0.86, 0.26), l2=(0.70, 0.42), dh=0.0,   a2=0.0,   harm=0.0,  tint=0.00, term_s=0.12),
 }
 DEFAULT_STYLE = "neon"
 
 def build_palette(h1, h2, hb, mode, tint=True, style=None):
     """tint=True: surfaces lightly tinted with the main hue (Material You), False: neutral grey/cream.
-    style: one of STYLES – controls accent strength and how much surfaces are tinted."""
-    st = STYLES.get(style or load_state().get("style", DEFAULT_STYLE), STYLES[DEFAULT_STYLE])
+    style: one of STYLES – accent strength, hue shifts and surface tint."""
+    sname = style or load_state().get("style", DEFAULT_STYLE)
+    st = STYLES.get(sname, STYLES[DEFAULT_STYLE])
     m = 0 if mode == "dark" else 1
-    acc, acc2 = fromhls(h1, st["l"][m], st["s"]), fromhls(h2, st["l2"][m], st["s"])
+    ha = (h1 + st["dh"]) % 1                                   # accent hue
+    hb2 = h2 if st["a2"] is None else (ha + st["a2"]) % 1      # second accent hue
+    acc, acc2 = fromhls(ha, st["l"][m], st["s"][m]), fromhls(hb2, st["l2"][m], st["s"][m])
     if mode == "dark":
         L = dict(bg0=(0.065, 0.30), bg1=(0.13, 0.22), bg2=(0.165, 0.20), bg3=(0.22, 0.18), view=(0.115, 0.22),
                  fg=(0.94, 0.55), fgSoft=(0.86, 0.30), fgDim=(0.61, 0.14), border=(0.27, 0.20))
         tl, soft = 0.58, 0.14
-        hs, sat = (h1, st["tint"]) if tint else (0.62, 0.06)        # neutral: cool dark grey
+        hs, sat = (ha, st["tint"]) if tint else (0.62, 0.06)        # neutral: cool dark grey
     else:
         L = dict(bg0=(0.955, 0.50), bg1=(0.935, 0.40), bg2=(0.895, 0.35), bg3=(0.85, 0.32), view=(0.975, 0.50),
                  fg=(0.13, 0.35), fgSoft=(0.24, 0.22), fgDim=(0.45, 0.12), border=(0.78, 0.22))
         tl, soft = 0.42, -0.08
-        hs, sat = (h1, st["tint"]) if tint else (0.11, 1.0)          # neutral: warm cream
-    ts, ha = st["term_s"], st["harm"]
+        hs, sat = (ha, st["tint"]) if tint else (0.11, 1.0)          # neutral: warm cream
+    if tint and st["tint"] == 0:
+        hs, sat = (0.62, 0.06) if mode == "dark" else (0.11, 0.5)
+    ts, hm = st["term_s"], st["harm"]
     p = {k: fromhls(hs, l, min(1.0, s * sat)) for k, (l, s) in L.items()}
-    p.update(name="Auto", mode=mode, hues=[h1, h2, hb], tint=tint, style=style or load_state().get("style", DEFAULT_STYLE),
+    p.update(name="Auto", mode=mode, hues=[h1, h2, hb], tint=tint, style=sname,
              accent=acc, accentSoft=light(acc, soft), accent2=acc2,
-             blue=harm(205, h1, ha, tl, ts), red=harm(350, h1, ha, tl, ts),
-             yellow=harm(55, h1, ha, tl - (0.08 if mode == "light" else 0), ts),
-             green=harm(150, h1, ha, tl, ts), purple=fromhls(h1 + 0.08, tl, ts))
+             blue=harm(205, ha, hm, tl, ts), red=harm(350, ha, hm, tl, ts),
+             yellow=harm(55, ha, hm, tl - (0.08 if mode == "light" else 0), ts),
+             green=harm(150, ha, hm, tl, ts), purple=fromhls(ha + 0.08, tl, ts))
     return p
 
 def harm(deg, h_acc, amount=0.15, l=0.58, s=1.0):
@@ -366,6 +378,8 @@ def t_spotify(p):
     if not os.path.isdir(f"{HOME}/.config/spicetify"):
         return
     os.makedirs(d, exist_ok=True)
+    # Spotify is designed dark only (titles over darkened artwork) -> dark variant of the same palette
+    p = dark_variant(p)
     cols = spotify_colors(p)
     # 1) Spicetify-Theme (für spätere 'spicetify apply' nach Spotify-Updates)
     open(f"{d}/color.ini", "w").write("[Base]\n" + "".join(f"{k:<19}= {v.lstrip('#')}\n" for k, v in cols.items()))
@@ -379,10 +393,17 @@ def t_spotify(p):
     if os.path.isdir(xpui) and os.access(xpui, os.W_OK):
         open(f"{xpui}/colors.css", "w").write(css)
     # 3) sofort in die laufende Oberfläche setzen (ohne Neuladen) – nur mit aktiviertem Debug-Port
-    if not spotify_live_vars(cols):
+    # light <-> dark: Spotify bakes some colors (side panels, headers) at load time -> reload the UI once
+    mf = f"{DATA}/generated/spotify-mode"
+    last = open(mf).read().strip() if os.path.exists(mf) else ""
+    mode = p.get("mode", "dark")
+    reload = bool(last) and last != mode
+    if spotify_live_vars(cols, reload=reload):
+        open(mf, "w").write(mode)
+    else:
         spotify_restart_when_idle()
 
-def spotify_live_vars(cols):
+def spotify_live_vars(cols, reload=False):
     import urllib.request
     try:
         targets = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=1))
@@ -393,6 +414,8 @@ def spotify_live_vars(cols):
         sets = "".join(f"s.setProperty('--spice-{k}','{v}');s.setProperty('--spice-rgb-{k}','{rgbstr(v)}');"
                        for k, v in cols.items())
         js = "(function(){var s=document.documentElement.style;" + sets + "})()"
+        if reload:
+            js = "window.location.reload()"
         done = False
         for t in targets:
             if t.get("type") == "page" and "xpui" in t.get("url", ""):
@@ -565,6 +588,7 @@ def t_steam(p):
     if os.path.exists(cfgf) and not run("pgrep", "-u", str(os.getuid()), "-x", "steam").stdout.strip():
         cfg = json.load(open(cfgf))
         cfg.setdefault("themes", {})["activeTheme"] = "Adwaita-for-Steam"
+        cfg["themes"].setdefault("conditions", {}).setdefault("Adwaita-for-Steam", {})["Window controls layout"] = "Windows"
         cfg.setdefault("general", {})["accentColor"] = p["accent"]
         json.dump(cfg, open(cfgf, "w"), indent=2)
 

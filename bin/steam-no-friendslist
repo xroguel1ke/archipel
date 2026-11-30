@@ -6,3 +6,13 @@ for f in glob.glob(os.path.expanduser("~/.local/share/Steam/userdata/*/config/lo
     n = re.sub(r'(\\"bFriendsListVisible\\":)true', r"\1false", s)
     if n != s:
         open(f, "w", encoding="utf-8", errors="surrogateescape").write(n)
+
+# Millennium/Adwaita: show minimize + maximize + close (Steam reads theme options only at start)
+import json
+cf = os.path.expanduser("~/.config/millennium/config.json")
+if os.path.exists(cf):
+    c = json.load(open(cf))
+    cond = c.setdefault("themes", {}).setdefault("conditions", {}).setdefault("Adwaita-for-Steam", {})
+    if cond.get("Window controls layout") != "Windows":
+        cond["Window controls layout"] = "Windows"
+        json.dump(c, open(cf, "w"), indent=2)

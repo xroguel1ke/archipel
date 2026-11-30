@@ -334,7 +334,7 @@ c = json.load(open(f)) if os.path.exists(f) else {}
 th = c.setdefault("themes", {})
 th["activeTheme"] = "Adwaita-for-Steam"
 th.setdefault("conditions", {})["Adwaita-for-Steam"] = {"Color scheme": "System", "Accent color": "System",
-    "Window controls theme": "Breeze (KDE)", "Font": "System", "Color theme": "Adwaita"}
+    "Window controls theme": "Breeze (KDE)", "Window controls layout": "Windows", "Font": "System", "Color theme": "Adwaita"}
 json.dump(c, open(f, "w"), indent=2)
 EOF
     fi
