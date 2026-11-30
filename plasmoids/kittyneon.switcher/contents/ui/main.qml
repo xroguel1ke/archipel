@@ -73,7 +73,7 @@ PlasmoidItem {
                 } catch (e) { console.warn(e); }
             } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert")) {
                 // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern
-                if (root.open) { dlg.requestActivate(); search.forceActiveFocus(); }
+                if (root.open) { dlg.requestActivate(); full.forceActiveFocus(); }
             } else {
                 root.busy = false;
                 root.refresh();
@@ -106,14 +106,24 @@ PlasmoidItem {
         open = false;
     }
 
+    Timer {
+        id: deactivateTimer
+        interval: 250
+        onTriggered: {
+            if (dlg.active || styleBox.popup.visible || cityField.activeFocus) return;
+            root.open = false;
+        }
+    }
+
     // Fokus-Wächter: holt den Tastaturfokus zurück, falls ein Theme-Wechsel ihn verschiebt
     Timer {
         interval: 400
         repeat: true
         running: root.open
         onTriggered: {
+            if (cityField.activeFocus || styleBox.popup.visible) return;
             if (!dlg.active) dlg.requestActivate();
-            if (!search.activeFocus && !cityField.activeFocus) search.forceActiveFocus();
+            if (!full.activeFocus) full.forceActiveFocus();
         }
     }
 
@@ -150,15 +160,15 @@ PlasmoidItem {
         visible: root.open
         location: PlasmaCore.Types.Floating
         flags: Qt.WindowStaysOnTopHint
-        hideOnWindowDeactivate: true
+        hideOnWindowDeactivate: false
+        onActiveChanged: if (!active && visible) deactivateTimer.restart()
         readonly property rect scr: Plasmoid.containment.screenGeometry
         x: scr.x + Math.round((scr.width - width) / 2)
-        y: scr.y + scr.height - height - 72
+        y: scr.y + scr.height - height - 62
         onVisibleChanged: {
             if (visible) {
                 requestActivate();
-                mainItem.forceActiveFocus();
-                search.forceActiveFocus();
+                full.forceActiveFocus();
             } else {
                 root.closedAt = Date.now();
                 root.open = false;
@@ -178,8 +188,8 @@ PlasmoidItem {
             }
 
             width: Math.max(Kirigami.Units.gridUnit * 30, numItems * root.itemWidth)
-            readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 2 + 28
-            height: cardsHeight + 44 + root.pad + (root.showSettings ? 40 : 0)
+            readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 3 + 40
+            height: col.implicitHeight
             focus: true
 
             function step(d) {
@@ -191,10 +201,18 @@ PlasmoidItem {
             Keys.onRightPressed: step(1)
             Keys.onReturnPressed: view.applyCurrent()
             Keys.onEnterPressed: view.applyCurrent()
-            Keys.onEscapePressed: root.open = false
+            Keys.onEscapePressed: { if (root.filter !== "") setFilter(""); else root.open = false; }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Backspace) { setFilter(root.filter.slice(0, -1)); event.accepted = true; return; }
+                if (event.text.length === 1 && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                    setFilter(root.filter + event.text); event.accepted = true;
+                }
+            }
+            function setFilter(f) { root.filter = f; view.moved = true; view.currentIndex = 0; }
 
             ColumnLayout {
-                anchors.fill: parent
+                id: col
+                width: parent.width
                 spacing: 0
 
                 PathView {
@@ -342,16 +360,29 @@ PlasmoidItem {
                     Layout.rightMargin: root.pad
                     spacing: Kirigami.Units.smallSpacing
 
-                    Kirigami.SearchField {
-                        id: search
+                    // search appears only while typing
+                    Item {
                         Layout.fillWidth: true
-                        placeholderText: "Search wallpapers…"
-                        onTextChanged: { root.filter = text; view.moved = true; view.currentIndex = 0; }
-                        Keys.onLeftPressed: full.step(-1)
-                        Keys.onRightPressed: full.step(1)
-                        Keys.onReturnPressed: view.applyCurrent()
-                        Keys.onEnterPressed: view.applyCurrent()
-                        Keys.onEscapePressed: root.open = false
+                        Layout.fillHeight: true
+                        PC3.Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.filter === ""
+                            text: "Type to search · ← → preview · Enter apply · Esc close"
+                            opacity: 0.45
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.filter !== ""
+                            height: 30; radius: 15
+                            width: Math.min(parent.width, searchLabel.implicitWidth + 30)
+                            color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.22)
+                            border.width: 1; border.color: Kirigami.Theme.highlightColor
+                            PC3.Label {
+                                id: searchLabel
+                                anchors.centerIn: parent
+                                text: "\u2315  " + root.filter
+                            }
+                        }
                     }
                     PC3.Switch {
                         text: "Colors from wallpaper"
@@ -428,7 +459,7 @@ PlasmoidItem {
                     Item { Layout.fillWidth: true }
                 }
             }
-            Component.onCompleted: search.forceActiveFocus()
+            Component.onCompleted: full.forceActiveFocus()
         }
     }
 }

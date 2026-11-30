@@ -31,7 +31,7 @@ packages it installed.
 
 | Part | Optional | Notes |
 |---|---|---|
-| `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | live preview with ← → , Enter applies, Esc cancels |
+| `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → live preview, Enter applies, Esc clears search / closes |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
 | Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget` |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
