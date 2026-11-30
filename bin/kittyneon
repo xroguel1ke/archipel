@@ -511,8 +511,7 @@ def t_plasma_widgets(p):
     tplf = f"{DATA}/templates/cachyos-cyber.svg"
     if os.path.exists(tplf):
         # logo in the accent family: body = accent (two shades), dots = second accent
-        svg = (open(tplf).read().replace("@PURPLE@", light(p["accent"], -0.10)).replace("@ACCENT@", p["accent"])
-               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", light(p["accent"], -0.25)))
+        svg = logo_svg(open(tplf).read(), p)
         icodir = f"{HOME}/.local/share/icons/hicolor/scalable/apps"
         os.makedirs(icodir, exist_ok=True)
         h = hashlib.md5(svg.encode()).hexdigest()[:8]
@@ -773,8 +772,7 @@ def t_fastfetch(p):
         return
     tplf = f"{DATA}/templates/cachyos-cyber.svg"
     if os.path.exists(tplf):
-        svg = (open(tplf).read().replace("@PURPLE@", light(p["accent"], -0.10)).replace("@ACCENT@", p["accent"])
-               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", light(p["accent"], -0.25)))
+        svg = logo_svg(open(tplf).read(), p)
         tmp = f"{DATA}/generated/logo.svg"
         os.makedirs(os.path.dirname(tmp), exist_ok=True)
         open(tmp, "w").write(svg)
@@ -808,9 +806,18 @@ def t_fastfetch(p):
     if changed:
         json.dump(cfg, open(f, "w"), indent=2, ensure_ascii=False)
 
+def logo_svg(tpl, p):
+    """CachyOS logo in the accent family with clear facet contrast (light / mid / dark tones)."""
+    h, l, s_ = hls(p["accent"])
+    body = fromhls(h, min(max(l, 0.45), 0.60), min(s_, 0.90))
+    hi = fromhls(h, min(l + 0.22, 0.86), min(s_, 0.75))
+    shade = fromhls(h, max(l - 0.24, 0.22), min(s_, 0.85))
+    return (tpl.replace("@PURPLE@", body).replace("@ACCENT@", hi)
+               .replace("@ACCENT2@", p["accent2"]).replace("@BLUE@", shade))
+
 TARGETS = [("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("KDE", t_kde), ("Icons", t_icons), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam)]
 
-FAST = {"KDE", "Kitty", "Panel", "Widgets"}  # preview: only the cheap, visible parts – the rest follows on Enter
+FAST = {"KDE", "Kitty", "Panel", "Widgets", "fastfetch"}  # preview: only the cheap, visible parts – the rest follows on Enter
 
 PREVIEW = False
 
