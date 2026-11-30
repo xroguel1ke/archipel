@@ -234,9 +234,10 @@ EOF2
 fi
 if (( OPT_STYLE )) && installed darkly; then
     kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Darkly
-    for k in MenuBarOpacity ToolBarOpacity DolphinSidebarOpacity; do kwriteconfig6 --file darklyrc --group Style --key $k 70; done
+    # translucent + blurred everywhere (Dolphin: file view too, so the window looks uniform)
+    for k in MenuBarOpacity ToolBarOpacity TabBarOpacity DolphinSidebarOpacity DolphinViewOpacity; do kwriteconfig6 --file darklyrc --group Style --key $k 70; done
+    kwriteconfig6 --file darklyrc --group Style --key TransparentDolphinView true
     kwriteconfig6 --file darklyrc --group Style --key MenuOpacity 80
-    kwriteconfig6 --file darklyrc --group Style --key TabBarOpacity 100
     ok "Darkly application style"
 fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
