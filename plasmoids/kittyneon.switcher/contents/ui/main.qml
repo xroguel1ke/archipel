@@ -125,6 +125,19 @@ PlasmoidItem {
         }
     }
 
+    // right after opening: activate the window and focus the carousel a few times (the window may map late)
+    Timer {
+        id: focusKick
+        property int count: 0
+        interval: 80
+        repeat: true
+        onTriggered: {
+            dlg.requestActivate();
+            full.forceActiveFocus();
+            if (++count >= 8) stop();
+        }
+    }
+
     // Fokus-Wächter: holt den Tastaturfokus zurück, falls ein Theme-Wechsel ihn verschiebt
     Timer {
         interval: 400
@@ -133,7 +146,7 @@ PlasmoidItem {
         onTriggered: {
             if (cityField.activeFocus || false) return;
             // only keep keyboard focus inside the switcher; never re-activate it (a click outside must close it)
-            if (dlg.active && !full.activeFocus) full.forceActiveFocus();
+            if (root.open && !full.activeFocus && !cityField.activeFocus && !styleBox.popup.visible) full.forceActiveFocus();
         }
     }
 
@@ -178,8 +191,8 @@ PlasmoidItem {
         onVisibleChanged: {
             if (visible) {
                 root.openedAt = Date.now();
-                requestActivate();
-                full.forceActiveFocus();
+                focusKick.count = 0;
+                focusKick.start();
             } else {
                 root.closedAt = Date.now();
                 root.open = false;
@@ -397,6 +410,7 @@ PlasmoidItem {
                         }
                     }
                     PC3.Switch {
+                        focusPolicy: Qt.NoFocus
                         text: "Colors from wallpaper"
                         PC3.ToolTip { text: "Off: the fixed Kitty Neon palette, independent of the wallpaper" }
                         checked: root.st.auto
@@ -404,6 +418,7 @@ PlasmoidItem {
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
                     }
                     PC3.ComboBox {
+                        focusPolicy: Qt.NoFocus
                         id: styleBox
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 8
                         popup.popupType: QQC2.Popup.Window   // own window: never clipped by the switcher
@@ -415,6 +430,7 @@ PlasmoidItem {
                         PC3.ToolTip { text: "Color style" }
                     }
                     PC3.Switch {
+                        focusPolicy: Qt.NoFocus
                         text: "Tint surfaces"
                         checked: root.st.tint !== false
                         enabled: !root.busy && root.st.auto
@@ -422,6 +438,7 @@ PlasmoidItem {
                         PC3.ToolTip { text: "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream." }
                     }
                     PC3.ToolButton {
+                        focusPolicy: Qt.NoFocus
                         icon.name: "configure"
                         checkable: true
                         checked: root.showSettings
@@ -429,6 +446,7 @@ PlasmoidItem {
                         PC3.ToolTip { text: "Desktop widgets" }
                     }
                     PC3.ToolButton {
+                        focusPolicy: Qt.NoFocus
                         icon.name: "folder-open"
                         onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
                         PC3.ToolTip { text: "Open wallpaper folder" }
