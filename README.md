@@ -43,7 +43,7 @@ Every part is optional – just press Enter for the recommended answer:
 | kitty config, Starship prompt, fastfetch, fish shell setup | yes |
 | fish as default shell, kitty as default terminal | yes |
 | Discord theme / install Equibop | yes / your choice |
-| Spotify via Spicetify, Spotify debug port for live switching | yes / see *Security notes* |
+| Spotify (installed if missing) themed via Spicetify, debug port for live switching | yes / yes (see *Security notes*) |
 | Steam via Millennium (+ keep it only for your user on shared PCs) | yes |
 | Claude Code `dark-ansi` theme (only asked if Claude Code is installed) | yes |
 | Weather location: `auto`, a city name or `off` | a city if you prefer privacy |
@@ -96,7 +96,7 @@ if you want, the packages it installed. Log out and back in afterwards.
 | Starship + fastfetch configs | yes | palette/logo follow the theme |
 | fish shell setup (zoxide, fzf, bat, autosuggestions) | yes | syntax + fzf colors follow the theme live; optional: fish as default shell, kitty as default terminal |
 | Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | optional Equibop install |
-| Spotify via Spicetify | yes | live switching needs Spotify's debug port (opt-in, see below) |
+| Spotify via Spicetify | yes | installs `spotify-launcher` if Spotify is missing; live switching uses Spotify's debug port (on by default, see below) |
 | Steam via Millennium + Adwaita for Steam | yes | beta software; hooks into the Steam client |
 | Claude Code `dark-ansi` theme | yes | follows the terminal colors |
 
@@ -128,7 +128,7 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
 
 ## Security notes
 
-- *Spotify debug port* (opt-in): any program on your PC could control Spotify through it.
+- *Spotify debug port* (on by default, answer *no* to turn it off): it only listens on 127.0.0.1, but any program on your PC could control Spotify through it.
 - *Weather 'auto'*: GeoClue asks beacondb.net for your position (nearby Wi-Fi networks / IP). Choose a city to avoid that.
 - *Millennium* injects into the Steam client. On multi-user PCs the installer can limit it to your user.
 

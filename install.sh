@@ -62,10 +62,12 @@ ask EQUIBOP "Install Equibop (Discord client with Equicord plugins; switches aut
 OPT_SPICE=0; OPT_SPOTPORT=0
 if installed spotify-launcher || installed spotify || [[ -d "$HOME/.local/share/spotify-launcher" ]]; then
     ask SPICE "Theme Spotify with Spicetify (AUR)?" y
-    if (( OPT_SPICE )); then
-        echo "  ${c_warn}Live color switching in Spotify needs its debug port (any local program could then control Spotify).${c_off}"
-        ask SPOTPORT "Enable the Spotify debug port for live switching? (No = Spotify restarts when paused)" n
-    fi
+else
+    ask SPICE "Install Spotify (official spotify-launcher) and theme it with Spicetify (AUR)?" y
+fi
+if (( OPT_SPICE )); then
+    echo "  ${c_warn}Live color switching in Spotify needs its debug port on 127.0.0.1 (any local program could then control Spotify).${c_off}"
+    ask SPOTPORT "Enable the Spotify debug port for live switching? (No = Spotify restarts when paused)" y
 fi
 OPT_STEAM=0
 if installed steam || [[ -d "$HOME/.local/share/Steam" ]]; then
@@ -154,7 +156,10 @@ pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma
 (( OPT_FISH ))      && pkg_repo fish starship zoxide fzf fd bat
 (( OPT_DEFTERM ))   && pkg_repo kitty
 (( OPT_EQUIBOP ))   && pkg_aur equibop-bin
-(( OPT_SPICE ))     && pkg_aur spicetify-cli
+if (( OPT_SPICE )); then
+    installed spotify-launcher || installed spotify || pkg_repo spotify-launcher
+    pkg_aur spicetify-cli
+fi
 (( OPT_STEAM ))     && pkg_aur millennium
 
 # ---------------------------------------------------------------- files
@@ -325,25 +330,48 @@ if (( OPT_DISCORD )); then
 fi
 
 # Spotify
-if (( OPT_SPICE )) && have spicetify; then
-    SP=""; for d in "$HOME/.local/share/spotify-launcher/install/usr/share/spotify" /opt/spotify /usr/share/spotify; do [[ -d "$d/Apps" ]] && { SP="$d"; break; }; done
+SPL="$HOME/.local/share/spotify-launcher/install/usr/share/spotify"
+spotify_first_run() {  # spotify-launcher downloads Spotify on its first start; Spotify writes its prefs on start
+    [[ -d "$SPL/Apps" && -f "$HOME/.config/spotify/prefs" ]] && return 0
+    say "Starting Spotify once so it downloads itself (up to a few minutes) …"
+    spotify-launcher >/dev/null 2>&1 &
+    local i
+    for ((i = 0; i < 300; i++)); do [[ -d "$SPL/Apps" ]] && break; sleep 1; done
+    for ((i = 0; i < 30; i++)); do [[ -f "$HOME/.config/spotify/prefs" ]] && break; sleep 1; done
+    sleep 2
+    pkill -u "$USER" -x spotify; pkill -u "$USER" -f '^spotify-launcher'; sleep 2
+    [[ -d "$SPL/Apps" ]]
+}
+if (( OPT_SPICE )) && ! have spicetify; then
+    warn "Spicetify could not be installed (AUR) – Spotify stays unthemed. Install spicetify-cli and re-run the installer."
+    TODO+=("Spotify: install spicetify-cli (AUR) and re-run ./install.sh.")
+elif (( OPT_SPICE )); then
+    # debug port first, so Spotify already starts with it (live switching)
+    if (( OPT_SPOTPORT )); then
+        if installed spotify-launcher; then
+            printf '[spotify]\nextra_arguments = ["--remote-debugging-port=9222", "--remote-allow-origins=*"]\n' > "$HOME/.config/spotify-launcher.conf"; ok "Spotify debug port (live switching)"
+        else TODO+=("Spotify live switching: start Spotify with --remote-debugging-port=9222 --remote-allow-origins=*"); fi
+    fi
+    installed spotify-launcher && { spotify_first_run || warn "Spotify did not finish downloading."; }
+    SP=""; for d in "$SPL" /opt/spotify /usr/share/spotify; do [[ -d "$d/Apps" ]] && { SP="$d"; break; }; done
+    # system-wide installs (AUR 'spotify') are root-owned – Spicetify docs: make them writable
+    if [[ -n "$SP" && ! -w "$SP/Apps" && "$SP" != "$HOME"/* ]]; then
+        sudo chmod a+wr "$SP" && sudo chmod -R a+wr "$SP/Apps" && ok "Made $SP writable for Spicetify"
+    fi
     if [[ -n "$SP" && -w "$SP/Apps" ]]; then
         mkdir -p "$HOME/.config/spicetify/Themes/KittyNeon"
         spicetify config spotify_path "$SP" current_theme KittyNeon color_scheme Base inject_css 1 replace_colors 1 >/dev/null 2>&1
         [[ -f "$HOME/.config/spotify/prefs" ]] && spicetify config prefs_path "$HOME/.config/spotify/prefs" >/dev/null 2>&1
         "$HOME/.local/bin/kittyneon" apply >/dev/null 2>&1   # writes color.ini
-        pkill -u "$USER" -x spotify; spicetify backup apply >/dev/null 2>&1; pkill -u "$USER" -x spotify
-        ok "Spicetify"
+        pkill -u "$USER" -x spotify
+        if spicetify backup apply >/dev/null 2>&1 || spicetify apply >/dev/null 2>&1; then ok "Spicetify"
+        else warn "Spicetify apply failed – run 'spicetify backup apply' by hand."; TODO+=("Spotify: run 'spicetify backup apply' once."); fi
+        pkill -u "$USER" -x spotify
         TODO+=("Spotify: after Spotify updates itself, run 'spicetify backup apply' once.")
         [[ ! -f "$HOME/.config/spotify/prefs" ]] && TODO+=("Spotify: start Spotify once, then run 'spicetify backup apply'.")
     else
         warn "Spotify install not writable/found – run 'spicetify backup apply' manually (see Spicetify docs)."
-        TODO+=("Spotify: set up Spicetify manually (spotify_path not writable).")
-    fi
-    if (( OPT_SPOTPORT )); then
-        if installed spotify-launcher; then
-            printf '[spotify]\nextra_arguments = ["--remote-debugging-port=9222", "--remote-allow-origins=*"]\n' > "$HOME/.config/spotify-launcher.conf"; ok "Spotify debug port (live switching)"
-        else TODO+=("Spotify live switching: start Spotify with --remote-debugging-port=9222 --remote-allow-origins=*"); fi
+        TODO+=("Spotify: start Spotify once, then re-run ./install.sh (or set up Spicetify manually).")
     fi
 fi
 
