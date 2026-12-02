@@ -11,16 +11,15 @@ Steam and more, Material-You style. Inspired by Caelestia.
 - An **Arch-based distro** (CachyOS, EndeavourOS, Arch …) with **KDE Plasma 6** on Wayland.
 - An **AUR helper**: `paru` or `yay` (CachyOS ships `paru`). Without one, the AUR parts
   (panel widgets, Klassy, Darkly, Equibop, Spicetify, Millennium) are skipped.
-- `git` and the GitHub CLI `gh` – the repository is **private**, so you have to log in first.
+- `git` – the repository is public, no GitHub account or login needed.
 - Run everything as your **normal user inside your Plasma session** (not over SSH, not as root).
   The installer asks for your sudo password when it installs packages.
 
 ### 2. Download
 
 ```bash
-sudo pacman -S --needed git github-cli
-gh auth login                 # GitHub.com → HTTPS → log in with the browser
-gh repo clone xroguel1ke/kitty-neon-kde ~/Projects/kitty-neon-kde
+sudo pacman -S --needed git
+git clone https://github.com/xroguel1ke/kitty-neon-kde.git ~/Projects/kitty-neon-kde
 cd ~/Projects/kitty-neon-kde
 ```
 
