@@ -72,6 +72,8 @@ PlasmoidItem {
                     root.thumbs = d.thumbs || {};
                     root.st = d;
                     if (!styleTimer.running) root.pendingStyle = -1;
+                    // a preview left over from before (plasmashell restarted while the switcher was open): undo it
+                    if (!root.open && d.previewPending) runner.connectSource(root.cli + " revert");
                 } catch (e) { console.warn(e); }
             } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert")) {
                 // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern

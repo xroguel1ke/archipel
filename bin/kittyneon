@@ -564,6 +564,23 @@ panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
     w.writeConfig("globalSettings", {json.dumps(gs)}); }}
 }});}});""")
 
+def sysinfo_colors(p):
+    """4 marker colors for the system info widget, all in the accent's color family: accent, two
+    neighbouring hues and a softer accent. The second accent is used only when it is a near hue
+    (light palettes use a complementary one – right for links, but it looks foreign among the
+    markers). Harmony styles: the fastfetch line hues."""
+    if p.get("style") in FF_HARMONY:
+        sl = ff_slot_colors(p)
+        return [sl[n] for n in (17, 18, 19, 30)]
+    h1, l1, s1 = hls(p["accent"])
+    d = ((hls(p["accent2"])[0] - h1 + 0.5) % 1.0) - 0.5      # shortest way around the color wheel
+    sign = 1 if d >= 0 else -1
+    dl = 0.06 if p.get("mode") == "light" else -0.04
+    near = fromhls((h1 + sign * 0.06) % 1.0, l1 + dl, s1)
+    second = p["accent2"] if abs(d) <= 0.17 else fromhls((h1 - sign * 0.07) % 1.0, l1 - dl, s1)
+    soft = light(p["accent"], 0.16 if p.get("mode") != "light" else -0.14)
+    return [p["accent"], second, near, soft]
+
 def t_plasma_widgets(p):
     # Start menu logo (CachyOS logo in palette colors, if available) + visualizer colors
     js = ""
@@ -594,9 +611,11 @@ panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
         blist = [p["accent"], p["yellow"], p["green"], p["accent2"], p["blue"], p["purple"]]
     bars = json.dumps({"enabled": True, "sourceType": 2, "list": blist,
                        "smoothGradient": True, "colorsOrientation": 1, "alpha": 0.85})
+    dots = json.dumps(sysinfo_colors(p))
     js += f"""
 desktops().forEach(function(d){{ d.widgets().forEach(function(w){{
   if (w.type=="luisbocanegra.audio.visualizer"){{ w.currentConfigGroup=["General"]; w.writeConfig("barColors", {json.dumps(bars)}); }}
+  if (w.type=="kittyneon.sysinfo"){{ w.currentConfigGroup=["General"]; w.writeConfig("dotColors", {json.dumps(dots)}); }}
 }});}});"""
     plasma_script(js)
 
@@ -964,6 +983,9 @@ def cmd_apply(args):
     if args:
         st["palette"], st["auto"] = args[0], False
         save_state(st)
+    # an unfinished preview (e.g. plasmashell restarted while the switcher was open) must not leave
+    # the previewed wallpaper behind the saved colors
+    end_preview(st)
     only = None
     if not args and os.environ.get("KITTYNEON_LOGIN"):
         sig = f"{DATA}/generated/applied.sig"
@@ -977,6 +999,8 @@ def cmd_apply(args):
 
 def cmd_wallpaper(args):
     st = load_state()
+    if os.path.exists(PENDING):
+        os.remove(PENDING)
     st["wallpaper"] = set_wallpaper(args[0])
     save_state(st)
     if st["auto"]:
@@ -989,11 +1013,21 @@ def cmd_auto(args):
     save_state(st)
     cmd_apply([])
 
+PENDING = f"{DATA}/preview-pending"   # a preview is shown that was neither applied nor reverted
+
+def end_preview(st):
+    """Drop an unfinished preview: put the saved wallpaper back (colors are applied by the caller)."""
+    if os.path.exists(PENDING):
+        if st.get("wallpaper"):
+            set_wallpaper(st["wallpaper"])
+        os.remove(PENDING)
+
 def cmd_preview(args):
     """Vorschau: Wallpaper + (bei Auto) Farben anzeigen, ohne den Zustand zu speichern."""
     global PREVIEW
     PREVIEW = True
     st = load_state()
+    open(PENDING, "w").write(args[-1] if args else "")
     if args and args[0] == "--wallpaper-only":   # browsing in the switcher: cheap, no color change
         set_wallpaper(args[1])
         return
@@ -1004,6 +1038,8 @@ def cmd_preview(args):
 def cmd_revert(args):
     """Vorschau verwerfen: gespeicherten Zustand wiederherstellen."""
     st = load_state()
+    if os.path.exists(PENDING):
+        os.remove(PENDING)
     if st["wallpaper"]:
         set_wallpaper(st["wallpaper"])
     p = palette_from_image(st["wallpaper"]) if st["auto"] and st["wallpaper"] else load_palette(st["palette"])
@@ -1148,7 +1184,7 @@ def cmd_status(args):
                 os.remove(f)
             except OSError:
                 pass
-    print(json.dumps(st | {"styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": thumbs, "palettes": pals}))
+    print(json.dumps(st | {"previewPending": os.path.exists(PENDING), "styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": thumbs, "palettes": pals}))
 
 def thumb(path):
     """Kleines Vorschaubild (640 px JPEG) im Cache, damit der Switcher flüssig bleibt."""
