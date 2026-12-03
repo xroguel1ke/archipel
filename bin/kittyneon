@@ -967,7 +967,9 @@ def cmd_widget(args):
             t_plasma_widgets(json.load(open(cur)))  # Farben für neu angelegte Visualizer
 
 def clock_location(lat, lon, name):
-    plasma_script(f'desktops().forEach(function(d){{ d.widgets().forEach(function(w){{ if (w.type=="kittyneon.clock"){{ '
+    """Weather location for the desktop clock and the panel weather widget."""
+    plasma_script(f'desktops().concat(panels()).forEach(function(d){{ d.widgets().forEach(function(w){{ '
+                  f'if (w.type=="kittyneon.clock" || w.type=="kittyneon.weather"){{ '
                   f'w.currentConfigGroup=["General"]; w.writeConfig("latitude", {lat}); w.writeConfig("longitude", {lon}); '
                   f'w.writeConfig("locationName", {json.dumps(name)}); }} }}); }});')
 

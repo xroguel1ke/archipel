@@ -23,7 +23,7 @@ if (@WANT_PANEL@) {
     p.alignment = "center";
     p.lengthMode = "fill";
 
-    // left island: launcher + media
+    // left island: launcher + media (weather takes the media slot while nothing plays)
     var k = p.addWidget("org.kde.plasma.kickoff");
     k.currentConfigGroup = ["Shortcuts"];
     k.writeConfig("global", "Alt+F1");
@@ -33,12 +33,13 @@ if (@WANT_PANEL@) {
         m.writeConfig("maxSongWidthInPanel", 170);
         m.writeConfig("useAlbumCoverAsPanelIcon", true);
         m.writeConfig("albumCoverRadius", 6);
-        m.writeConfig("showWhenNoMedia", true);
+        m.writeConfig("showWhenNoMedia", false);
         m.writeConfig("noMediaText", "Nothing playing");
         // scroll the title only on mouse-over: constant scrolling costs ~15 % of a CPU core
         m.writeConfig("textScrollingBehaviour", 1);
         m.writeConfig("pauseTextScrollingWhileMediaIsNotPlaying", true);
     }
+    p.addWidget("kittyneon.weather");
     p.addWidget("org.kde.plasma.panelspacer");
 
     // middle island: dock

@@ -107,7 +107,7 @@ PATHS=(
   .claude/settings.json
   .local/share/kittyneon .local/share/color-schemes/KittyNeonA.colors .local/share/color-schemes/KittyNeonB.colors
   .local/share/plasma/plasmoids/kittyneon.switcher .local/share/plasma/plasmoids/kittyneon.sysinfo
-  .local/share/plasma/plasmoids/kittyneon.clock .local/share/fonts/kitty-neon
+  .local/share/plasma/plasmoids/kittyneon.clock .local/share/plasma/plasmoids/kittyneon.weather .local/share/fonts/kitty-neon
   .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/kittyneon-vizpause
   .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
@@ -184,7 +184,7 @@ mkdir -p "$HOME/.local/bin" "$DATA"/{palettes,tools,templates} "$HOME/.local/sha
 install -m755 "$REPO/bin/kittyneon" "$REPO/bin/kde-plugin-check" "$HOME/.local/bin/"
 cp "$REPO/share/palettes/"*.json "$DATA/palettes/"
 cp "$REPO/share/tools/"*.py "$DATA/tools/"
-for pl in kittyneon.switcher kittyneon.sysinfo kittyneon.clock; do
+for pl in kittyneon.switcher kittyneon.sysinfo kittyneon.clock kittyneon.weather; do
     rm -rf "$HOME/.local/share/plasma/plasmoids/$pl"; cp -r "$REPO/plasmoids/$pl" "$HOME/.local/share/plasma/plasmoids/"
 done
 sed -i "s|@HOME@|$HOME|g; s|@WALLDIR@|$WALLDIR|g" "$HOME/.local/share/plasma/plasmoids/kittyneon.switcher/contents/ui/main.qml"
