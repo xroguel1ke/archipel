@@ -16,7 +16,8 @@ PlasmoidItem {
     readonly property var dots: {
         try { return JSON.parse(Plasmoid.configuration.dotColors || "[]"); } catch (e) { return []; }
     }
-    function gib(b) { return (b / 1073741824).toFixed(1).replace(".", ","); }
+    // decimal separator from the number format setting (was always a comma)
+    function gib(b) { return Number(b / 1073741824).toLocaleString(Qt.locale(), "f", 1); }
     // VRAM only when the GPU reports it (Intel iGPUs share RAM -> no value / NaN)
     function vramText() {
         const u = vram.value, t = vramT.value;
