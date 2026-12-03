@@ -11,7 +11,7 @@
   kittyneon style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
   kittyneon status              state as JSON (for the switcher)
 """
-import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, time
+import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, threading, time
 
 HOME = os.path.expanduser("~")
 DATA = f"{HOME}/.local/share/kittyneon"
@@ -76,7 +76,9 @@ def plasma_script(js):
 # ---------------------------------------------------------------- Palette aus Bild
 def palette_from_image(path):
     from PIL import Image
-    im = Image.open(path).convert("RGB")
+    im = Image.open(path)
+    im.draft("RGB", (320, 320))   # JPEG: decode at reduced size (~3x faster, same palette)
+    im = im.convert("RGB")
     im.thumbnail((160, 160))
     px = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
     bins = [0.0] * 36
@@ -265,13 +267,18 @@ def t_kde(p):
     # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
     if PREVIEW:
         return
-    time.sleep(0.4)
-    run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "General", "--key", "KittyNeonStamp", str(time.time()))
-    other = "KittyNeonA" if name == "KittyNeonB" else "KittyNeonB"
-    for f in (f"{d}/{other}.colors", f"{d}/KittyNeon.colors"):
-        if os.path.exists(f):
-            os.remove(f)
-    gtk_reload(t0)
+    def tail():
+        time.sleep(0.4)
+        run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "General", "--key", "KittyNeonStamp", str(time.time()))
+        other = "KittyNeonA" if name == "KittyNeonB" else "KittyNeonB"
+        for f in (f"{d}/{other}.colors", f"{d}/KittyNeon.colors"):
+            if os.path.exists(f):
+                os.remove(f)
+        gtk_reload(t0)
+    # the waits above only matter for the portal/GTK -> let the other targets run meanwhile
+    th = threading.Thread(target=tail)
+    th.start()
+    BACKGROUND.append(th)
 
 def gtk_reload(since):
     """GTK (und Brave im GTK-Modus) lädt neue Farben nur bei einem Theme-Wechsel:
@@ -851,11 +858,23 @@ FAST = {"KDE", "Kitty", "Panel", "Widgets", "fastfetch", "Spotify"}  # preview: 
 
 PREVIEW = False
 
-def apply_palette(p, fast=False):
+BACKGROUND = []   # threads started by targets (KDE: portal/GTK reload), joined at the end of apply_palette
+
+def applied_signature():
+    """Everything a full apply depends on: if unchanged since the last full apply, login can skip it."""
+    st = {k: v for k, v in load_state().items() if k not in ("weather", "widgets")}
+    files = [os.path.realpath(sys.argv[0]), st.get("wallpaper") or ""] + sorted(glob.glob(f"{DATA}/palettes/*.json"))
+    mt = [os.path.getmtime(f) if f and os.path.exists(f) else 0 for f in files]
+    scheme = run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme")
+    return hashlib.sha1(json.dumps([st, files, mt, scheme.stdout.strip() if scheme else ""], sort_keys=True).encode()).hexdigest()
+
+APP_TARGETS = {"Spotify", "Steam", "Discord"}   # rewrite files that app updates can reset
+
+def apply_palette(p, fast=False, only=None):
     os.makedirs(f"{DATA}/generated", exist_ok=True)
     json.dump(p, open(f"{DATA}/generated/current.json", "w"), indent=1)
     for name, fn in TARGETS:
-        if fast and name not in FAST:
+        if (fast and name not in FAST) or (only and name not in only):
             continue
         try:
             fn(p)
@@ -865,6 +884,10 @@ def apply_palette(p, fast=False):
                     lf.write(f"{time.strftime('%H:%M:%S')}   fastfetch written, style={p.get('style')}\n")
         except Exception as e:
             print(f"  ✗ {name}: {e}", file=sys.stderr)
+    while BACKGROUND:
+        BACKGROUND.pop().join()
+    if not fast and not only:
+        open(f"{DATA}/generated/applied.sig", "w").write(applied_signature())
 
 # ---------------------------------------------------------------- Befehle
 def set_wallpaper(path):
@@ -883,10 +906,16 @@ def cmd_apply(args):
     if args:
         st["palette"], st["auto"] = args[0], False
         save_state(st)
+    only = None
+    if not args and os.environ.get("KITTYNEON_LOGIN"):
+        sig = f"{DATA}/generated/applied.sig"
+        if os.path.exists(sig) and open(sig).read().strip() == applied_signature():
+            only = APP_TARGETS   # nothing changed since the last apply: only repair app themes
+            print("  unchanged since last apply – refreshing app themes only")
     if st["auto"] and st["wallpaper"]:
-        apply_palette(palette_from_image(st["wallpaper"]))
+        apply_palette(palette_from_image(st["wallpaper"]), only=only)
     else:
-        apply_palette(load_palette(st["palette"]))
+        apply_palette(load_palette(st["palette"]), only=only)
 
 def cmd_wallpaper(args):
     st = load_state()

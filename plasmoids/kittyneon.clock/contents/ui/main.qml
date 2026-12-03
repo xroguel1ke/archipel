@@ -17,7 +17,16 @@ PlasmoidItem {
     readonly property bool showInfo: Plasmoid.configuration.showInfo
     readonly property bool showWeather: Plasmoid.configuration.showWeather
 
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
+    // only touch `now` when the minute changes: the shadow effect re-renders on every text change
+    // (cheap 2 s check instead of a 1 s redraw; also catches up right after suspend)
+    Timer {
+        interval: 2000; running: true; repeat: true
+        onTriggered: {
+            const d = new Date();
+            if (d.getMinutes() !== root.now.getMinutes() || d.getHours() !== root.now.getHours() || d.getDate() !== root.now.getDate())
+                root.now = d;
+        }
+    }
 
     // ---- weather from Open-Meteo (no account / API key needed)
     function weatherGlyph(code, day) {
