@@ -16,7 +16,9 @@ say()  { printf '%s==>%s %s\n' "$c_acc" "$c_off" "$*"; }
 ok()   { printf '  %s✓%s %s\n' "$c_ok" "$c_off" "$*"; }
 warn() { printf '  %s!%s %s\n' "$c_warn" "$c_off" "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
-installed() { pacman -Q "$1" >/dev/null 2>&1; }
+# also counts the -bin/-git builds of a package (e.g. darkly-bin for darkly): they conflict with
+# each other, so trying to install the plain AUR package next to them would only fail
+installed() { local v; for v in "$1" "$1-bin" "$1-git"; do pacman -Q "$v" >/dev/null 2>&1 && return 0; done; return 1; }
 
 # ask KEY "Question" default(y/n)  -> sets OPT_KEY=1/0
 ask() {
@@ -131,15 +133,24 @@ pkg_repo() {  # install repo packages if missing
     sudo pacman -S --needed --noconfirm "${need[@]}" >/dev/null && NEWPKGS+=("${need[@]}") && ok "Installed ${need[*]}" \
         || warn "Could not install ${need[*]}"
 }
+AURLOG="$STATE/aur-build.log"   # full paru/yay output, so failures can be diagnosed
 pkg_aur() {
     [[ -n "$AUR" ]] || { warn "Skipped (no AUR helper): $*"; return 1; }
     local need=(); for p in "$@"; do installed "$p" || need+=("$p"); done
     (( ${#need[@]} )) || return 0
-    $AUR -S --needed --noconfirm --skipreview "${need[@]}" >/dev/null 2>&1 \
-        || $AUR -S --needed --noconfirm "${need[@]}" >/dev/null 2>&1
-    local okp=(); for p in "${need[@]}"; do installed "$p" && okp+=("$p"); done
+    mkdir -p "$STATE"
+    # one package at a time: a single failing package must not take the others down with it
+    local p okp=() bad=()
+    for p in "${need[@]}"; do
+        printf '\n===== %s  %s -S %s\n' "$(date '+%F %T')" "$AUR" "$p" >> "$AURLOG"
+        printf '  %s…%s building %s (AUR, can take a while – log: %s)\n' "$c_dim" "$c_off" "$p" "$AURLOG"
+        $AUR -S --needed --noconfirm --skipreview "$p" >> "$AURLOG" 2>&1 \
+            || $AUR -S --needed --noconfirm "$p" >> "$AURLOG" 2>&1
+        if installed "$p"; then okp+=("$p"); else bad+=("$p"); fi
+    done
     (( ${#okp[@]} )) && { NEWPKGS+=("${okp[@]}"); ok "Installed ${okp[*]}"; }
-    (( ${#okp[@]} == ${#need[@]} )) || { warn "Some AUR packages failed: ${need[*]}"; return 1; }
+    (( ${#bad[@]} )) && { warn "AUR packages failed: ${bad[*]} – see $AURLOG"; return 1; }
+    return 0
 }
 
 echo; say "Installing packages (you may be asked for your password)"
@@ -158,6 +169,9 @@ pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma
 (( OPT_EQUIBOP ))   && pkg_aur equibop-bin
 if (( OPT_SPICE )); then
     installed spotify-launcher || installed spotify || pkg_repo spotify-launcher
+    # spicetify-cli's build runs esbuild's node install script, but the PKGBUILD does not
+    # list nodejs as a makedepend (and pnpm does not pull it in everywhere, e.g. CachyOS)
+    installed spicetify-cli || pkg_repo nodejs
     pkg_aur spicetify-cli
 fi
 (( OPT_STEAM ))     && pkg_aur millennium

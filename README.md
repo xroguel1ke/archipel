@@ -123,6 +123,9 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
 - **Brave** can't be themed by a script; with Theme *QT* it follows the KDE colors on its own.
 - **Spotify updates** remove Spicetify – run `spicetify backup apply` afterwards.
 - **KDE updates** can break the rounded-corners effect; a login check offers a one-click rebuild.
+- **AUR packages that fail** are listed at the end of the package step; the full paru/yay output
+  is in `~/.local/share/kitty-neon-kde/aur-build.log`. Already installed `-bin`/`-git` builds
+  (e.g. `darkly-bin`) count as installed and are not rebuilt.
 - **Performance:** the audio visualizers run at 30 fps, hide when nothing plays and pause while
   windows cover them; the music title in the panel only scrolls on mouse-over.
 
