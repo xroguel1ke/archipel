@@ -227,7 +227,12 @@ def t_kde(p):
                 f"ForegroundNeutral={rgbstr(p['yellow'])}\nForegroundNormal={rgbstr(fg)}\n"
                 f"ForegroundPositive={rgbstr(p['green'])}\nForegroundVisited={rgbstr(p['accentSoft'])}\n\n")
     s = sec("Colors:Button", p["bg2"], p["bg3"])
-    s += sec("Colors:Complementary", p["bg0"], p["bg1"])
+    if p.get("mode") == "light":
+        # Complementary stays dark even in light mode (like Breeze): the lock and login screens
+        # brighten the wallpaper 1.6x behind the password box when this set is light, darken it when dark
+        s += sec("Colors:Complementary", p["fg"], light(p["fg"], 0.06), fg=p["bg0"], ina=light(p["fg"], 0.45))
+    else:
+        s += sec("Colors:Complementary", p["bg0"], p["bg1"])
     # Header = window title bars (Klassy) + app headers: one step off the window surface so they stay visible
     _tb = 0.025 if p.get("mode") != "light" else -0.025
     # Klassy draws active title bars lighter and inactive ones darker than the color itself -> compensate
