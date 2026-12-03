@@ -5,7 +5,7 @@
   kittyneon wallpaper IMAGE     set wallpaper (in auto mode also its colors)
   kittyneon auto on|off|toggle  derive colors from the wallpaper
   kittyneon tint on|off|toggle  tint surfaces (Material-like) or keep them neutral
-  kittyneon preview IMAGE       preview without saving   kittyneon revert   undo preview
+  kittyneon preview [--wallpaper-only] IMAGE   preview without saving   kittyneon revert   undo preview
   kittyneon widget NAME on|off  desktop widgets: visualizer, sysinfo, clock
   kittyneon weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
   kittyneon style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
@@ -936,6 +936,9 @@ def cmd_preview(args):
     global PREVIEW
     PREVIEW = True
     st = load_state()
+    if args and args[0] == "--wallpaper-only":   # browsing in the switcher: cheap, no color change
+        set_wallpaper(args[1])
+        return
     set_wallpaper(args[0])
     if st["auto"]:
         apply_palette(palette_from_image(os.path.abspath(args[0])), fast=True)

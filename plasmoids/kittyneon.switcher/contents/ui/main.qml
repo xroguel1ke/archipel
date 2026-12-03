@@ -90,7 +90,7 @@ PlasmoidItem {
             filter = ""; previewed = false; committed = false; previewPath = "";
             refresh();
         } else {
-            previewTimer.stop();
+            previewTimer.stop(); colorPreviewTimer.stop();
             if (previewed && !committed) runner.connectSource(cli + " revert");
             previewed = false;
         }
@@ -118,9 +118,11 @@ PlasmoidItem {
         if (!open || committed) return;
         previewPath = path;
         previewTimer.restart();
+        colorPreviewTimer.restart();
     }
     function commit(path) {
         previewTimer.stop();
+        colorPreviewTimer.stop();
         committed = true;
         exec(cli + " wallpaper " + q(path));
         open = false;
@@ -169,13 +171,23 @@ PlasmoidItem {
         }
     }
 
+    // Two-stage preview: switching the color scheme freezes plasmashell (and with it this switcher)
+    // for 1-2 s, so while browsing only the wallpaper changes; the colors follow once you stay on a card.
     Timer {
         id: previewTimer
-        interval: 700
+        interval: 350
         onTriggered: {
             if (root.previewPath === "") return;
             if (root.previewPath === root.st.wallpaper && !root.previewed) return;
             root.previewed = true;
+            runner.connectSource(root.cli + " preview --wallpaper-only " + root.q(root.previewPath));
+        }
+    }
+    Timer {
+        id: colorPreviewTimer
+        interval: 1300
+        onTriggered: {
+            if (root.previewPath === "" || !root.previewed) return;
             runner.connectSource(root.cli + " preview " + root.q(root.previewPath));
         }
     }
