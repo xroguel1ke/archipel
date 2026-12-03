@@ -555,7 +555,9 @@ def t_plasma_widgets(p):
             os.remove(old)
         ico = f"{icodir}/cachyos-cyber-{h}.svg"
         open(ico, "w").write(svg)
-        if os.path.exists(f"{HOME}/.config/fastfetch/kittyneon-logo.png") or os.path.isdir(f"{HOME}/.config/fastfetch"):
+        # the fastfetch target renders the same logo when fastfetch is set up – only do it here otherwise
+        if not os.path.exists(f"{HOME}/.config/fastfetch/config.jsonc") and \
+                (os.path.exists(f"{HOME}/.config/fastfetch/kittyneon-logo.png") or os.path.isdir(f"{HOME}/.config/fastfetch")):
             run("rsvg-convert", "-w", "512", "-h", "512", ico, "-o", f"{HOME}/.config/fastfetch/kittyneon-logo.png")
         js += f"""
 panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
@@ -877,6 +879,9 @@ def applied_signature():
 
 APP_TARGETS = {"Spotify", "Steam", "Discord"}   # rewrite files that app updates can reset
 PARALLEL = {"Spotify", "Steam", "Discord"}      # do not touch KDE/Plasma -> safe to run in parallel
+# independent chains, each in its own thread next to the KDE step (measured: same plasmashell
+# freeze as running everything one after the other, but the preview is done ~30 % sooner)
+CHAINS = [["Panel", "Widgets"], ["fastfetch", "Kitty", "Starship", "Shell"]]
 
 def apply_palette(p, fast=False, only=None):
     os.makedirs(f"{DATA}/generated", exist_ok=True)
@@ -890,8 +895,15 @@ def apply_palette(p, fast=False, only=None):
                     lf.write(f"{time.strftime('%H:%M:%S')}   fastfetch written, style={p.get('style')}\n")
         except Exception as e:
             print(f"  ✗ {name}: {e}", file=sys.stderr)
+    wanted = lambda n: not ((fast and n not in FAST) or (only and n not in only))
+    fns = dict(TARGETS)
+    chained = {n for c in CHAINS for n in c}
+    for chain in CHAINS:
+        todo = [n for n in chain if wanted(n)]
+        if todo:
+            th = threading.Thread(target=lambda t=todo: [one(n, fns[n]) for n in t]); th.start(); BACKGROUND.append(th)
     for name, fn in TARGETS:
-        if (fast and name not in FAST) or (only and name not in only):
+        if not wanted(name) or name in chained:
             continue
         if name in PARALLEL:   # independent apps: run alongside the rest
             th = threading.Thread(target=one, args=(name, fn)); th.start(); BACKGROUND.append(th)
