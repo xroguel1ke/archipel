@@ -257,12 +257,12 @@ def t_kde(p):
     open(f"{d}/{name}.colors", "w").write(s)
     t0 = time.time()
     run("plasma-apply-colorscheme", name)
-    # plasma-apply-colorscheme skips the [Inactive] sub-groups -> write the inactive title bar colors directly
+    # plasma-apply-colorscheme writes its own [Colors:Header][Inactive] values -> set ours afterwards.
+    # --notify only tells the watchers of these keys (window decorations / apps); a global
+    # KGlobalSettings.notifyChange would make plasmashell re-color everything a second time (~0.35 s frozen)
     _ina = {"BackgroundNormal": rgbstr(light(p["bg2"], -0.0125 if p.get("mode") != "light" else 0.0125)), "BackgroundAlternate": rgbstr(p["bg1"])}
     for k, v in _ina.items():
-        run("kwriteconfig6", "--file", "kdeglobals", "--group", "Colors:Header", "--group", "Inactive", "--key", k, v)
-    # tell running apps / window decorations to re-read the palette (incl. the inactive values just written)
-    run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0")
+        run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "Colors:Header", "--group", "Inactive", "--key", k, v)
     # Das Desktop-Portal (Hell/Dunkel für Brave & Co.) liest beim ersten Signal teils noch alte Farben.
     # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
     if PREVIEW:
