@@ -241,7 +241,9 @@ def t_kde(p):
     s += sec("Colors:Header", p["bg2"], p["bg1"])
     s += sec("Colors:Header][Inactive", light(p["bg2"], -_tb / 2), p["bg1"])
     s += sec("Colors:Selection", p["accent"], light(p["accent"], -0.1), fg=on(p["accent"]), act=on(p["accent"]), ina=on(p["accent"]))
-    s += sec("Colors:Tooltip", p["bg1"], p["bg2"])
+    # BackgroundAlternate of the tooltip set = panel island color (bg0): Panel Colorizer reads it as a
+    # system color, so the panel follows a color switch without rewriting its settings every time
+    s += sec("Colors:Tooltip", p["bg1"], p["bg0"])
     s += sec("Colors:View", p["view"], light(p["view"], 0.02))
     s += sec("Colors:Window", p["bg1"], p["bg2"])
     s += ("[ColorEffects:Disabled]\nColor=56,56,56\nColorAmount=0\nColorEffect=0\nContrastAmount=0.65\n"
@@ -254,6 +256,13 @@ def t_kde(p):
           f"[WM]\nactiveBackground={rgbstr(p['bg2'])}\nactiveBlend={rgbstr(p['accent'])}\n"
           f"activeForeground={rgbstr(p['fg'])}\ninactiveBackground={rgbstr(p['bg2'])}\n"
           f"inactiveBlend={rgbstr(p['fgDim'])}\ninactiveForeground={rgbstr(p['fgDim'])}\n")
+    # same colors as the active scheme (re-apply, revert to the same wallpaper, …): nothing to do –
+    # applying it anyway makes plasmashell re-color everything for nothing (~1 s CPU)
+    curname = cur.stdout.strip() if cur else ""
+    curf = f"{d}/{curname}.colors"
+    norm = lambda t: re.sub(r"(?m)^ColorScheme=.*$", "", t)
+    if curname in ("KittyNeonA", "KittyNeonB") and os.path.exists(curf) and norm(open(curf).read()) == norm(s):
+        return
     open(f"{d}/{name}.colors", "w").write(s)
     t0 = time.time()
     run("plasma-apply-colorscheme", name)
@@ -500,23 +509,27 @@ def colorizer_ids():
     return None, None
 
 def t_panel(p):
+    """Panel Colorizer presets. Colors come from the color scheme (system colors), so the settings only
+    change with light/dark mode or tint – rewriting them costs plasmashell ~0.3 s CPU per switch."""
     pres = f"{HOME}/.config/panel-colorizer/presets"
     tint = load_state().get("tint", True) if p.get("name") == "Auto" else True
+    sysc = lambda role, cset="View", alpha=1: {"enabled": True, "sourceType": 1, "systemColor": role,
+                                                "systemColorSet": cset, "alpha": alpha}
+    island = lambda alpha: sysc("alternateBackgroundColor", "Tooltip", alpha)   # = bg0, see t_kde
     for name in ("KittyNeon Islands", "KittyNeon Flat"):
         f = f"{pres}/{name}/settings.json"
         if not os.path.exists(f):
             continue
         s = json.load(open(f))
+        old = json.dumps(s, sort_keys=True)
         g = s["globalSettings"]
         if name.endswith("Islands"):
-            g["widgets"]["normal"]["backgroundColor"]["custom"] = p["bg0"]
-            # neutral: fast deckend, damit das Wallpaper nicht durchscheint
-            g["widgets"]["normal"]["backgroundColor"]["alpha"] = 0.72 if tint else 0.94
-            g["widgets"]["normal"]["border"]["color"]["custom"] = p["accent"]
+            g["widgets"]["normal"]["backgroundColor"] = island(0.72 if tint else 0.94)
+            bc = g["widgets"]["normal"]["border"]["color"]
+            g["widgets"]["normal"]["border"]["color"] = sysc("highlightColor", "View", bc.get("alpha", 1))
         else:
-            g["panel"]["normal"]["backgroundColor"]["custom"] = p["bg0"]
-            g["panel"]["normal"]["backgroundColor"]["alpha"] = 0.9 if tint else 0.97
-        fgc = {"enabled": True, "sourceType": 0, "custom": p["fg"], "alpha": 1}
+            g["panel"]["normal"]["backgroundColor"] = island(0.9 if tint else 0.97)
+        fgc = sysc("textColor", "View")
         g.setdefault("trayWidgets", {}).setdefault("normal", {}).update(enabled=True, foregroundColor=fgc)
         g["widgets"].setdefault("normal", {})["foregroundColor"] = fgc
         if not g["widgets"]["normal"].get("enabled"):
@@ -524,9 +537,9 @@ def t_panel(p):
             g["widgets"]["normal"]["backgroundColor"] = {"enabled": False}
         if name.endswith("Islands"):
             g["widgets"]["normal"]["shadow"]["background"]["color"]["alpha"] = 0.15 if p.get("mode") == "light" else 0.5
-        json.dump(s, open(f, "w"), indent=1)
-    # aktuelles Preset (Inseln/Flach) direkt in die Widget-Konfiguration schreiben:
-    # Plasma übernimmt das live, und es überlebt einen Neustart (kein veralteter Zwischenstand).
+        if json.dumps(s, sort_keys=True) != old:
+            json.dump(s, open(f, "w"), indent=1)
+    # current preset (islands/flat) straight into the widget config – only when it actually changed
     cid, aid = colorizer_ids()
     r = run("kreadconfig6", "--file", "plasma-org.kde.plasma.desktop-appletsrc", "--group", "Containments",
             "--group", cid, "--group", "Applets", "--group", aid, "--group", "Configuration",
@@ -535,10 +548,20 @@ def t_panel(p):
     if not os.path.exists(f"{cur}/settings.json"):
         cur = f"{pres}/KittyNeon Islands"
     g = json.load(open(f"{cur}/settings.json"))["globalSettings"]
+    gs = json.dumps(g)
+    r = run("kreadconfig6", "--file", "plasma-org.kde.plasma.desktop-appletsrc", "--group", "Containments",
+            "--group", cid, "--group", "Applets", "--group", aid, "--group", "Configuration",
+            "--group", "General", "--key", "globalSettings") if cid else None
+    try:
+        same = r is not None and json.loads(r.stdout.strip() or "null") == g
+    except Exception:
+        same = False
+    if same:
+        return
     plasma_script(f"""
 panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
   if (w.type=="luisbocanegra.panel.colorizer"){{ w.currentConfigGroup=["General"];
-    w.writeConfig("globalSettings", {json.dumps(json.dumps(g))}); }}
+    w.writeConfig("globalSettings", {json.dumps(gs)}); }}
 }});}});""")
 
 def t_plasma_widgets(p):
@@ -551,9 +574,12 @@ def t_plasma_widgets(p):
         icodir = f"{HOME}/.local/share/icons/hicolor/scalable/apps"
         os.makedirs(icodir, exist_ok=True)
         h = hashlib.md5(svg.encode()).hexdigest()[:8]
-        for old in glob.glob(f"{icodir}/cachyos-cyber-*.svg"):
-            os.remove(old)
         ico = f"{icodir}/cachyos-cyber-{h}.svg"
+        # write the new logo first and only drop old ones that are no longer shown (older than a minute):
+        # deleting the current file before the start menu switched to the new one showed a "?" icon
+        for old in glob.glob(f"{icodir}/cachyos-cyber-*.svg"):
+            if old != ico and time.time() - os.path.getmtime(old) > 60:
+                os.remove(old)
         open(ico, "w").write(svg)
         # the fastfetch target renders the same logo when fastfetch is set up – only do it here otherwise
         if not os.path.exists(f"{HOME}/.config/fastfetch/config.jsonc") and \
