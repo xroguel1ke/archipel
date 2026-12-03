@@ -1,0 +1,81 @@
+# Kitty Neon – plasma_applet_kittyneon.switcher – it
+msgid ""
+msgstr ""
+"Project-Id-Version: kittyneon.switcher\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Kitty Neon\n"
+"Language-Team: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: it\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Wallpaper & Colors"
+msgstr "Sfondo e colori"
+
+msgid "Previous (scroll, ←)"
+msgstr "Precedente (scorri, ←)"
+
+msgid "Next (scroll, →)"
+msgstr "Successivo (scorri, →)"
+
+msgid "Current wallpaper"
+msgstr "Sfondo attuale"
+
+msgid "Click to apply"
+msgstr "Clicca per applicare"
+
+msgid "No wallpapers found"
+msgstr "Nessuno sfondo trovato"
+
+msgid "Put some wallpapers in ~/Pictures/Wallpapers"
+msgstr "Metti qualche sfondo in ~/Pictures/Wallpapers"
+
+msgid "Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply"
+msgstr "Digita per cercare · scorri o ← → sfondo · ↑ ↓ stile · clic o Invio applica"
+
+msgid "Colors from wallpaper"
+msgstr "Colori dallo sfondo"
+
+msgid "Off: the fixed Kitty Neon palette, independent of the wallpaper"
+msgstr "Disattivato: la tavolozza fissa Kitty Neon, indipendente dallo sfondo"
+
+msgid "Color style (scroll here or ↑ ↓)"
+msgstr "Stile colore (scorri qui o ↑ ↓)"
+
+msgid "Tint surfaces"
+msgstr "Tingi le superfici"
+
+msgid "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream."
+msgstr "Attivo: sfondi e pannello assumono una leggera tinta del colore dello sfondo (come Material You). Disattivo: grigio scuro neutro o crema."
+
+msgid "Desktop widgets"
+msgstr "Widget del desktop"
+
+msgid "Open wallpaper folder"
+msgstr "Apri cartella sfondi"
+
+msgid "Close (Esc)"
+msgstr "Chiudi (Esc)"
+
+msgid "Desktop widgets:"
+msgstr "Widget del desktop:"
+
+msgid "Audio visualizer"
+msgstr "Visualizzatore audio"
+
+msgid "System info"
+msgstr "Info di sistema"
+
+msgid "Clock"
+msgstr "Orologio"
+
+msgid "Weather:"
+msgstr "Meteo:"
+
+msgid "auto (your location)"
+msgstr "auto (la tua posizione)"
+
+msgid "Empty + Enter = automatic location, or type a city and press Enter"
+msgstr "Vuoto + Invio = posizione automatica, oppure digita una città e premi Invio"

@@ -59,10 +59,10 @@ PlasmoidItem {
                 color: Kirigami.Theme.textColor
             }
 
-            Dot { color: Kirigami.Theme.highlightColor }     Lbl { text: "CPU" } Val { text: root.n(cpu.value) + "% · " + root.n(cpuT.value) + "°C" }
-            Dot { color: Kirigami.Theme.linkColor }          Lbl { text: "GPU" } Val { text: root.n(gpu.value) + "% · " + root.n(gpuT.value) + "°C" + root.vramText() }
-            Dot { color: Kirigami.Theme.positiveTextColor }  Lbl { text: "RAM" } Val { text: root.gib(ram.value) + "/" + root.gib(ramT.value) + " GiB" }
-            Dot { color: Kirigami.Theme.neutralTextColor }   Lbl { text: "UP" }  Val { text: root.uptime(up.value) }
+            Dot { color: Kirigami.Theme.highlightColor }     Lbl { text: i18nc("Short label", "CPU") } Val { text: root.n(cpu.value) + "% · " + root.n(cpuT.value) + "°C" }
+            Dot { color: Kirigami.Theme.linkColor }          Lbl { text: i18nc("Short label", "GPU") } Val { text: root.n(gpu.value) + "%" + (gpuT.value > 0 ? " · " + root.n(gpuT.value) + "°C" : "") + root.vramText() }
+            Dot { color: Kirigami.Theme.positiveTextColor }  Lbl { text: i18nc("Short label", "RAM") } Val { text: root.gib(ram.value) + "/" + root.gib(ramT.value) + " GiB" }
+            Dot { color: Kirigami.Theme.neutralTextColor }   Lbl { text: i18nc("Short label for system uptime", "UP") }  Val { text: root.uptime(up.value) }
         }
         // weicher Lichthof in der Gegenfarbe zur Schrift – lesbar auf jedem Wallpaper, ohne Kasten
         MultiEffect {

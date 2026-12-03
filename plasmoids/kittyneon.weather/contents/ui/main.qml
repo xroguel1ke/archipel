@@ -32,49 +32,50 @@ PlasmoidItem {
 
     function describe(code, day) {
         // [Nerd Font weather glyph, text] – same glyphs as kittyneon.clock
-        if (code === 0) return [day ? "\ue30d" : "\ue32b", "Clear"];
-        if (code <= 2) return [day ? "\ue302" : "\ue37e", "Partly cloudy"];
-        if (code === 3) return ["\ue312", "Overcast"];
-        if (code === 45 || code === 48) return ["\ue313", "Fog"];
-        if (code >= 51 && code <= 57) return ["\ue318", "Drizzle"];
-        if (code >= 61 && code <= 67) return ["\ue318", "Rain"];
-        if (code >= 71 && code <= 77) return ["\ue31a", "Snow"];
-        if (code >= 80 && code <= 82) return ["\ue319", "Showers"];
-        if (code >= 85 && code <= 86) return ["\ue35e", "Snow showers"];
-        if (code >= 95) return ["\ue31d", "Thunderstorm"];
+        if (code === 0) return [day ? "\ue30d" : "\ue32b", i18nc("Current weather", "Clear")];
+        if (code <= 2) return [day ? "\ue302" : "\ue37e", i18nc("Current weather", "Partly cloudy")];
+        if (code === 3) return ["\ue312", i18nc("Current weather", "Overcast")];
+        if (code === 45 || code === 48) return ["\ue313", i18nc("Current weather", "Fog")];
+        if (code >= 51 && code <= 57) return ["\ue318", i18nc("Current weather", "Drizzle")];
+        if (code >= 61 && code <= 67) return ["\ue318", i18nc("Current weather", "Rain")];
+        if (code >= 71 && code <= 77) return ["\ue31a", i18nc("Current weather", "Snow")];
+        if (code >= 80 && code <= 82) return ["\ue319", i18nc("Current weather", "Showers")];
+        if (code >= 85 && code <= 86) return ["\ue35e", i18nc("Current weather", "Snow showers")];
+        if (code >= 95) return ["\ue31d", i18nc("Current weather", "Thunderstorm")];
         return ["\ue312", ""];
     }
     // short look at the next hours: "Rain by 21:00", "Clearing up", "Clear night", ...
     function makeOutlook(cur, h) {
         const wet = c => (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
         const snowy = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
-        const at = i => h.time[i].slice(11, 16);
+        const at = i => new Date(h.time[i]).toLocaleTimeString(Qt.locale(), Locale.ShortFormat);  // local time, locale format
         const n = h.time.length;
         for (let i = 1; i < n; i++)
-            if (h.weather_code[i] >= 95) return i === 1 ? "Storms ahead" : "Storms by " + at(i);
+            if (h.weather_code[i] >= 95) return i === 1 ? i18n("Storms ahead") : i18nc("%1 = time", "Storms by %1", at(i));
         if (wet(cur.weather_code) || snowy(cur.weather_code)) {
             for (let i = 1; i < n; i++)
                 if (!wet(h.weather_code[i]) && !snowy(h.weather_code[i]) && h.precipitation_probability[i] < 40)
-                    return i <= 2 ? "Clearing up" : "Dry by " + at(i);
-            return snowy(cur.weather_code) ? "Snow continues" : "Rain continues";
+                    return i <= 2 ? i18n("Clearing up") : i18nc("%1 = time", "Dry by %1", at(i));
+            return snowy(cur.weather_code) ? i18n("Snow continues") : i18n("Rain continues");
         }
         for (let i = 1; i < n; i++) {
             const c = h.weather_code[i];
             if (wet(c) || snowy(c) || h.precipitation_probability[i] >= 60)
-                return (snowy(c) ? "Snow" : "Rain") + (i === 1 ? " soon" : " by " + at(i));
+                if (snowy(c)) return i === 1 ? i18n("Snow soon") : i18nc("%1 = time", "Snow by %1", at(i));
+            return i === 1 ? i18n("Rain soon") : i18nc("%1 = time", "Rain by %1", at(i));
         }
         const temps = h.temperature_2m.slice(1);
-        if (cur.temperature_2m > 0 && Math.min(...temps) <= 0) return cur.is_day ? "Freezing later" : "Frost tonight";
-        if (Math.max(...h.precipitation_probability.slice(1)) >= 35) return "Chance of showers";
-        if (Math.max(...temps) - cur.temperature_2m >= 5) return "Warming up";
-        if (cur.temperature_2m - Math.min(...temps) >= 5) return "Getting colder";
+        if (cur.temperature_2m > 0 && Math.min(...temps) <= 0) return cur.is_day ? i18n("Freezing later") : i18n("Frost tonight");
+        if (Math.max(...h.precipitation_probability.slice(1)) >= 35) return i18n("Chance of showers");
+        if (Math.max(...temps) - cur.temperature_2m >= 5) return i18n("Warming up");
+        if (cur.temperature_2m - Math.min(...temps) >= 5) return i18n("Getting colder");
         const codes = h.weather_code.slice(1);
         const share = f => codes.filter(f).length / codes.length;
         const day = cur.is_day === 1;
-        if (share(c => c === 45 || c === 48) >= 0.5) return "Foggy";
-        if (share(c => c <= 1) >= 0.6) return day ? "Sunny day" : "Clear night";
-        if (share(c => c === 3) >= 0.6) return day ? "Grey day" : "Cloudy night";
-        return day ? "Sun and clouds" : "Some clouds";
+        if (share(c => c === 45 || c === 48) >= 0.5) return i18n("Foggy");
+        if (share(c => c <= 1) >= 0.6) return day ? i18n("Sunny day") : i18n("Clear night");
+        if (share(c => c === 3) >= 0.6) return day ? i18n("Grey day") : i18n("Cloudy night");
+        return day ? i18n("Sun and clouds") : i18n("Some clouds");
     }
     function fetchWeather() {
         const url = "https://api.open-meteo.com/v1/forecast?latitude=" + Plasmoid.configuration.latitude

@@ -129,6 +129,13 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
 - **Performance:** the audio visualizers run at 30 fps, hide when nothing plays and pause while
   windows cover them; the music title in the panel only scrolls on mouse-over.
 
+## Translations
+
+The widgets (wallpaper switcher, weather, system info) follow the system language: English, German,
+Spanish, French, Italian, Portuguese and Russian, anything else falls back to English. The clock date
+follows the date format from *Region & Language*. To add or fix a language, edit or copy a file in
+`po/<widget>/<lang>.po` and run `po/build.sh` (needs `gettext`); the compiled files are committed.
+
 ## Security notes
 
 - *Spotify debug port* (on by default, answer *no* to turn it off): it only listens on 127.0.0.1, but any program on your PC could control Spotify through it.

@@ -49,7 +49,7 @@ PlasmoidItem {
             root.open = !root.open;
         }
     }
-    toolTipMainText: "Wallpaper & Colors"
+    toolTipMainText: i18n("Wallpaper & Colors")
     toolTipSubText: "Meta+Space"
 
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
@@ -334,7 +334,7 @@ PlasmoidItem {
                         icon.name: "go-previous"
                         icon.width: Kirigami.Units.iconSizes.medium; icon.height: Kirigami.Units.iconSizes.medium
                         onClicked: full.step(-1)
-                        PC3.ToolTip { text: "Previous (scroll, ←)" }
+                        PC3.ToolTip { text: i18n("Previous (scroll, ←)") }
                     }
                     PC3.ToolButton {
                         z: 10
@@ -349,7 +349,7 @@ PlasmoidItem {
                         icon.name: "go-next"
                         icon.width: Kirigami.Units.iconSizes.medium; icon.height: Kirigami.Units.iconSizes.medium
                         onClicked: full.step(1)
-                        PC3.ToolTip { text: "Next (scroll, →)" }
+                        PC3.ToolTip { text: i18n("Next (scroll, →)") }
                     }
 
                     delegate: Item {
@@ -437,7 +437,7 @@ PlasmoidItem {
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                     PC3.Label {
-                                        text: card.isActive ? "Current wallpaper" : "Click to apply"
+                                        text: card.isActive ? i18n("Current wallpaper") : i18n("Click to apply")
                                         color: Kirigami.Theme.highlightedTextColor
                                         font.weight: Font.DemiBold
                                         anchors.verticalCenter: parent.verticalCenter
@@ -474,7 +474,7 @@ PlasmoidItem {
                     PC3.Label {
                         anchors.centerIn: parent
                         visible: view.count === 0
-                        text: root.st.wallpapers.length ? "No wallpapers found" : "Put some wallpapers in ~/Pictures/Wallpapers"
+                        text: root.st.wallpapers.length ? i18n("No wallpapers found") : i18n("Put some wallpapers in ~/Pictures/Wallpapers")
                         opacity: 0.7
                     }
                 }
@@ -494,7 +494,7 @@ PlasmoidItem {
                         PC3.Label {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.filter === ""
-                            text: "Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply"
+                            text: i18n("Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply")
                             opacity: 0.45
                         }
                         Rectangle {
@@ -513,8 +513,8 @@ PlasmoidItem {
                     }
                     PC3.Switch {
                         focusPolicy: Qt.NoFocus
-                        text: "Colors from wallpaper"
-                        PC3.ToolTip { text: "Off: the fixed Kitty Neon palette, independent of the wallpaper" }
+                        text: i18n("Colors from wallpaper")
+                        PC3.ToolTip { text: i18n("Off: the fixed Kitty Neon palette, independent of the wallpaper") }
                         checked: root.st.auto
                         enabled: !root.busy
                         onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
@@ -535,15 +535,15 @@ PlasmoidItem {
                             enabled: styleBox.enabled
                             onWheel: ev => full.wheelSteps(ev, root.styleStep)
                         }
-                        PC3.ToolTip { text: "Color style (scroll here or ↑ ↓)" }
+                        PC3.ToolTip { text: i18n("Color style (scroll here or ↑ ↓)") }
                     }
                     PC3.Switch {
                         focusPolicy: Qt.NoFocus
-                        text: "Tint surfaces"
+                        text: i18n("Tint surfaces")
                         checked: root.st.tint !== false
                         enabled: !root.busy && root.st.auto
                         onToggled: root.exec(root.cli + " tint " + (checked ? "on" : "off"))
-                        PC3.ToolTip { text: "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream." }
+                        PC3.ToolTip { text: i18n("On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream.") }
                     }
                     PC3.ToolButton {
                         focusPolicy: Qt.NoFocus
@@ -551,19 +551,19 @@ PlasmoidItem {
                         checkable: true
                         checked: root.showSettings
                         onToggled: root.showSettings = checked
-                        PC3.ToolTip { text: "Desktop widgets" }
+                        PC3.ToolTip { text: i18n("Desktop widgets") }
                     }
                     PC3.ToolButton {
                         focusPolicy: Qt.NoFocus
                         icon.name: "folder-open"
                         onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
-                        PC3.ToolTip { text: "Open wallpaper folder" }
+                        PC3.ToolTip { text: i18n("Open wallpaper folder") }
                     }
                     PC3.ToolButton {
                         focusPolicy: Qt.NoFocus
                         icon.name: "window-close"
                         onClicked: root.open = false
-                        PC3.ToolTip { text: "Close (Esc)" }
+                        PC3.ToolTip { text: i18n("Close (Esc)") }
                     }
                     PC3.BusyIndicator {
                         running: root.busy; visible: root.busy
@@ -577,11 +577,11 @@ PlasmoidItem {
                     Layout.leftMargin: root.pad
                     Layout.rightMargin: root.pad
                     spacing: Kirigami.Units.largeSpacing
-                    PC3.Label { text: "Desktop widgets:"; opacity: 0.7 }
+                    PC3.Label { text: i18n("Desktop widgets:"); opacity: 0.7 }
                     Repeater {
-                        model: [{ id: "visualizer", label: "Audio visualizer" },
-                                { id: "sysinfo", label: "System info" },
-                                { id: "clock", label: "Clock" }]
+                        model: [{ id: "visualizer", label: i18n("Audio visualizer") },
+                                { id: "sysinfo", label: i18n("System info") },
+                                { id: "clock", label: i18n("Clock") }]
                         delegate: PC3.Switch {
                             required property var modelData
                             text: modelData.label
@@ -591,14 +591,14 @@ PlasmoidItem {
                         }
                     }
                     Kirigami.Separator { Layout.fillHeight: true; Layout.margins: 6 }
-                    PC3.Label { text: "Weather:"; opacity: 0.7 }
+                    PC3.Label { text: i18n("Weather:"); opacity: 0.7 }
                     PC3.TextField {
                         id: cityField
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 10
-                        placeholderText: "auto (your location)"
+                        placeholderText: i18n("auto (your location)")
                         text: root.st.weather && root.st.weather !== "auto" ? root.st.weather : ""
                         onAccepted: root.exec(root.cli + " weather " + (text.trim() === "" ? "auto" : root.q(text.trim())))
-                        PC3.ToolTip { text: "Empty + Enter = automatic location, or type a city and press Enter" }
+                        PC3.ToolTip { text: i18n("Empty + Enter = automatic location, or type a city and press Enter") }
                     }
                     Item { Layout.fillWidth: true }
                 }

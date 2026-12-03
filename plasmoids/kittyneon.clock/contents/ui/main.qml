@@ -88,7 +88,10 @@ PlasmoidItem {
                 horizontalAlignment: Text.AlignHCenter
                 visible: root.showInfo
                 textFormat: Text.StyledText
-                readonly property string date: Qt.locale("en_US").toString(root.now, "dddd · d MMMM").toUpperCase()
+                // follows the date format from Region & Language (LC_TIME), with the usual day/month order per language
+                readonly property var fmt: ({ de: "dddd · d. MMMM", es: "dddd · d 'de' MMMM", pt: "dddd · d 'de' MMMM",
+                                              en: Qt.locale().name === "en_US" ? "dddd · MMMM d" : "dddd · d MMMM" })
+                readonly property string date: Qt.locale().toString(root.now, fmt[Qt.locale().name.split("_")[0]] || "dddd · d MMMM").toUpperCase()
                 readonly property bool hasWeather: root.showWeather && root.temp !== ""
                 text: date + (hasWeather
                       ? "  ·  <font face=\"JetBrainsMono Nerd Font\" color=\"" + Kirigami.Theme.highlightColor + "\">"
