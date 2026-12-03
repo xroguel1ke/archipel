@@ -11,6 +11,8 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
     preferredRepresentation: compactRepresentation
+    // without an explicit fullRepresentation Plasma uses this root item and never builds the compact one
+    fullRepresentation: Item { Layout.maximumWidth: 1; Layout.maximumHeight: 1 }
 
     property string temp: ""
     property string glyph: ""
@@ -22,7 +24,7 @@ PlasmoidItem {
         const p = mpris.currentPlayer;
         return !!(p && (p.track || p.artist || p.album));
     }
-    Plasmoid.status: (mediaActive || temp === "") ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
+    Plasmoid.status: mediaActive ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     toolTipMainText: condition + (temp !== "" ? " · " + temp : "")
     toolTipSubText: Plasmoid.configuration.locationName !== "auto" ? Plasmoid.configuration.locationName : ""
