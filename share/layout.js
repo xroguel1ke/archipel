@@ -70,7 +70,7 @@ if (@WANT_PANEL@) {
         pc.writeConfig("islandsEnabled", true);
         pc.writeConfig("islandSeparatorWidget", "org.kde.plasma.panelspacer");
         pc.writeConfig("animatePropertyChanges", true);
-        pc.writeConfig("animationDuration", 150);   // islands <-> flat on maximize: snappier than the default
+        pc.writeConfig("animationDuration", 75);    // islands <-> flat on maximize: snappier than the default
         pc.writeConfig("enableDBusService", true);
         pc.writeConfig("presetAutoloading", JSON.stringify({
             enabled: true, filterByScreen: true,
