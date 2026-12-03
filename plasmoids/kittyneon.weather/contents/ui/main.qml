@@ -113,14 +113,19 @@ PlasmoidItem {
             PC3.Label {
                 text: root.glyph
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.25
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.5
                 color: Kirigami.Theme.highlightColor
             }
-            PC3.Label { text: root.temp }
+            PC3.Label {
+                text: root.temp
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                font.weight: Font.DemiBold
+            }
             PC3.Label {
                 visible: root.outlook !== ""
                 text: "· " + root.outlook
-                opacity: 0.75
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2
+                opacity: 0.85
             }
         }
     }
