@@ -259,20 +259,21 @@ def t_kde(p):
     run("plasma-apply-colorscheme", name)
     # plasma-apply-colorscheme writes its own [Colors:Header][Inactive] values -> set ours afterwards.
     # --notify only tells the watchers of these keys (window decorations / apps); the global
-    # KGlobalSettings.notifyChange (plasmashell re-colors everything again) follows in tail() after committing
+    # KGlobalSettings.notifyChange (plasmashell re-colors everything again) is only sent when committing
     _ina = {"BackgroundNormal": rgbstr(light(p["bg2"], -0.0125 if p.get("mode") != "light" else 0.0125)), "BackgroundAlternate": rgbstr(p["bg1"])}
     for k, v in _ina.items():
         run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "Colors:Header", "--group", "Inactive", "--key", k, v)
+    if not PREVIEW:
+        # second global palette notification, right away as before: Qt apps that read the colors too
+        # early on the first one (Brave in Qt mode) re-read them. Skipped for previews: it costs
+        # plasmashell another re-color pass, which made the switcher stutter while browsing.
+        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0")
     # Das Desktop-Portal (Hell/Dunkel für Brave & Co.) liest beim ersten Signal teils noch alte Farben.
     # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
     if PREVIEW:
         return
     def tail():
         time.sleep(0.4)
-        # second global palette notification for Qt apps that read the colors too early on the first
-        # one (Brave in Qt mode). Only after committing: it costs plasmashell another re-color pass,
-        # which would make the switcher stutter while browsing previews.
-        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0")
         run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "General", "--key", "KittyNeonStamp", str(time.time()))
         other = "KittyNeonA" if name == "KittyNeonB" else "KittyNeonB"
         for f in (f"{d}/{other}.colors", f"{d}/KittyNeon.colors"):
