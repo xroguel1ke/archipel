@@ -565,21 +565,24 @@ panels().forEach(function(pn){{ pn.widgets().forEach(function(w){{
 }});}});""")
 
 def sysinfo_colors(p):
-    """4 marker colors for the system info widget, all in the accent's color family: accent, two
-    neighbouring hues and a softer accent. The second accent is used only when it is a near hue
-    (light palettes use a complementary one – right for links, but it looks foreign among the
-    markers). Harmony styles: the fastfetch line hues."""
+    """4 marker colors for the system info widget as a gradient in the accent's color family: from the
+    accent to the second accent when that is a near hue, otherwise to a neighbouring hue of the accent
+    (light palettes use a complementary second accent – right for links, foreign among the markers).
+    Harmony styles: the fastfetch line hues, sorted around the color wheel."""
     if p.get("style") in FF_HARMONY:
         sl = ff_slot_colors(p)
-        return [sl[n] for n in (17, 18, 19, 30)]
+        c = [sl[n] for n in (17, 18, 19, 30)]
+        h0 = hls(c[0])[0]
+        return sorted(c, key=lambda x: (hls(x)[0] - h0 + 0.5) % 1.0)
     h1, l1, s1 = hls(p["accent"])
     d = ((hls(p["accent2"])[0] - h1 + 0.5) % 1.0) - 0.5      # shortest way around the color wheel
-    sign = 1 if d >= 0 else -1
-    dl = 0.06 if p.get("mode") == "light" else -0.04
-    near = fromhls((h1 + sign * 0.06) % 1.0, l1 + dl, s1)
-    second = p["accent2"] if abs(d) <= 0.17 else fromhls((h1 - sign * 0.07) % 1.0, l1 - dl, s1)
-    soft = light(p["accent"], 0.16 if p.get("mode") != "light" else -0.14)
-    return [p["accent"], second, near, soft]
+    if abs(d) <= 0.17:
+        h2, l2, s2 = hls(p["accent2"])
+        h2 = h1 + d
+    else:
+        h2, s2 = h1 + (0.12 if d >= 0 else -0.12), s1
+        l2 = l1 + (0.1 if p.get("mode") == "light" else -0.06)
+    return [fromhls(h1 + (h2 - h1) * t, l1 + (l2 - l1) * t, s1 + (s2 - s1) * t) for t in (0, 1/3, 2/3, 1)]
 
 def t_plasma_widgets(p):
     # Start menu logo (CachyOS logo in palette colors, if available) + visualizer colors
