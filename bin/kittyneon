@@ -852,7 +852,9 @@ def logo_svg(tpl, p):
     return (tpl.replace("@PURPLE@", body).replace("@ACCENT@", hi)
                .replace("@ACCENT2@", dots).replace("@BLUE@", shade))
 
-TARGETS = [("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("KDE", t_kde), ("Icons", t_icons), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("Discord", t_discord), ("Spotify", t_spotify), ("Steam", t_steam)]
+# Panel + Widgets before KDE: the color scheme switch keeps plasmashell busy for 1-2 s, and their
+# Plasma scripts would otherwise queue up behind it
+TARGETS = [("Spotify", t_spotify), ("Discord", t_discord), ("Steam", t_steam), ("fastfetch", t_fastfetch), ("Kitty", t_kitty), ("Starship", t_starship), ("Shell", t_shell), ("Panel", t_panel), ("Widgets", t_plasma_widgets), ("KDE", t_kde), ("Icons", t_icons)]
 
 FAST = {"KDE", "Kitty", "Panel", "Widgets", "fastfetch", "Spotify"}  # preview: only the cheap, visible parts – the rest follows on Enter
 
@@ -869,12 +871,25 @@ def applied_signature():
     return hashlib.sha1(json.dumps([st, files, mt, scheme.stdout.strip() if scheme else ""], sort_keys=True).encode()).hexdigest()
 
 APP_TARGETS = {"Spotify", "Steam", "Discord"}   # rewrite files that app updates can reset
+PARALLEL = {"Spotify", "Steam", "Discord"}      # do not touch KDE/Plasma -> safe to run in parallel
 
 def apply_palette(p, fast=False, only=None):
     os.makedirs(f"{DATA}/generated", exist_ok=True)
     json.dump(p, open(f"{DATA}/generated/current.json", "w"), indent=1)
+    def one(name, fn):
+        try:
+            fn(p)
+            print(f"  ✓ {name}")
+            if name == "fastfetch":
+                with open(f"{DATA}/kittyneon.log", "a") as lf:
+                    lf.write(f"{time.strftime('%H:%M:%S')}   fastfetch written, style={p.get('style')}\n")
+        except Exception as e:
+            print(f"  ✗ {name}: {e}", file=sys.stderr)
     for name, fn in TARGETS:
         if (fast and name not in FAST) or (only and name not in only):
+            continue
+        if name in PARALLEL:   # independent apps: run alongside the rest
+            th = threading.Thread(target=one, args=(name, fn)); th.start(); BACKGROUND.append(th)
             continue
         try:
             fn(p)

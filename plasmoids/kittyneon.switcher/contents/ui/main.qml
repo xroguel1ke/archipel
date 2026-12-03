@@ -172,7 +172,7 @@ PlasmoidItem {
     }
 
     // Two-stage preview: switching the color scheme freezes plasmashell (and with it this switcher)
-    // for 1-2 s, so while browsing only the wallpaper changes; the colors follow once you stay on a card.
+    // for 1-2 s, so while browsing only the wallpaper changes; the colors follow once you stay on a card (0.7 s).
     Timer {
         id: previewTimer
         interval: 350
@@ -185,7 +185,7 @@ PlasmoidItem {
     }
     Timer {
         id: colorPreviewTimer
-        interval: 1300
+        interval: 700
         onTriggered: {
             if (root.previewPath === "" || !root.previewed) return;
             runner.connectSource(root.cli + " preview " + root.q(root.previewPath));
