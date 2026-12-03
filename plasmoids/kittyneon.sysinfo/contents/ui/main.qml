@@ -13,6 +13,12 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     function gib(b) { return (b / 1073741824).toFixed(1).replace(".", ","); }
+    // VRAM only when the GPU reports it (Intel iGPUs share RAM -> no value / NaN)
+    function vramText() {
+        const u = vram.value, t = vramT.value;
+        if (!isFinite(u) || !isFinite(t) || t <= 0) return "";
+        return " · " + gib(u) + "/" + gib(t) + " GiB";
+    }
     function n(v) { return Math.round(v || 0); }
     function uptime(s) {
         s = s || 0;
@@ -54,7 +60,7 @@ PlasmoidItem {
             }
 
             Dot { color: Kirigami.Theme.highlightColor }     Lbl { text: "CPU" } Val { text: root.n(cpu.value) + "% · " + root.n(cpuT.value) + "°C" }
-            Dot { color: Kirigami.Theme.linkColor }          Lbl { text: "GPU" } Val { text: root.n(gpu.value) + "% · " + root.n(gpuT.value) + "°C · " + root.gib(vram.value) + "/" + root.gib(vramT.value) + " GiB" }
+            Dot { color: Kirigami.Theme.linkColor }          Lbl { text: "GPU" } Val { text: root.n(gpu.value) + "% · " + root.n(gpuT.value) + "°C" + root.vramText() }
             Dot { color: Kirigami.Theme.positiveTextColor }  Lbl { text: "RAM" } Val { text: root.gib(ram.value) + "/" + root.gib(ramT.value) + " GiB" }
             Dot { color: Kirigami.Theme.neutralTextColor }   Lbl { text: "UP" }  Val { text: root.uptime(up.value) }
         }
