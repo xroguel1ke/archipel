@@ -58,13 +58,13 @@ PlasmoidItem {
             rowSpacing: 4
             visible: false
 
-            component Dot: Rectangle { width: 4; height: 14; radius: 2 }
+            component Dot: Rectangle { width: 4; height: 16; radius: 2 }
             component Lbl: PC3.Label {
-                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.weight: Font.Bold
+                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 15; font.weight: Font.Bold
                 color: Kirigami.Theme.textColor
             }
             component Val: PC3.Label {
-                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13; font.weight: Font.Medium
+                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 15; font.weight: Font.Medium
                 color: Kirigami.Theme.textColor
             }
 

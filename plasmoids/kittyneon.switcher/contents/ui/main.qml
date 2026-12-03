@@ -195,12 +195,17 @@ PlasmoidItem {
     }
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing * 2
+        // just the icon: the panel colorizer already adds a margin around every widget, extra
+        // padding here made the gap to the tray icons larger than the gaps between them
+        Layout.minimumWidth: Kirigami.Units.iconSizes.small
         Layout.maximumWidth: Layout.minimumWidth
         hoverEnabled: true
         onClicked: root.open = !root.open
         Kirigami.Icon {
             anchors.centerIn: parent
+            // the colorizer's margins (widget + tray) still leave a wider gap than between the tray
+            // icons: draw the icon that much closer to the tray
+            anchors.horizontalCenterOffset: 9
             width: Kirigami.Units.iconSizes.small
             height: width
             opacity: parent.containsMouse || root.open ? 1 : 0.6
