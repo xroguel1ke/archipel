@@ -516,6 +516,7 @@ def t_panel(p):
     sysc = lambda role, cset="View", alpha=1: {"enabled": True, "sourceType": 1, "systemColor": role,
                                                 "systemColorSet": cset, "alpha": alpha}
     island = lambda alpha: sysc("alternateBackgroundColor", "Tooltip", alpha)   # = bg0, see t_kde
+    isl = None
     for name in ("KittyNeon Islands", "KittyNeon Flat"):
         f = f"{pres}/{name}/settings.json"
         if not os.path.exists(f):
@@ -537,6 +538,22 @@ def t_panel(p):
             g["widgets"]["normal"]["backgroundColor"] = {"enabled": False}
         if name.endswith("Islands"):
             g["widgets"]["normal"]["shadow"]["background"]["color"]["alpha"] = 0.15 if p.get("mode") == "light" else 0.5
+        # islands <-> flat (maximized window) as a pure cross-fade: both presets keep the same
+        # widget geometry (margins, radius) and only fade alphas. Different margins made every widget
+        # change width mid-animation (icons sliding, a gap right of the start menu logo), switching
+        # backgrounds on/off made them pop instead of fade.
+        if name.endswith("Islands"):
+            isl = json.loads(json.dumps(g["widgets"]["normal"]))
+            g["panel"]["normal"] = {"enabled": True, "blurBehind": False,
+                                    "backgroundColor": island(0), "border": {"enabled": False},
+                                    "radius": {"enabled": False}}
+        elif isl:
+            n = json.loads(json.dumps(isl))
+            n["backgroundColor"]["alpha"] = 0
+            n["border"]["color"]["alpha"] = 0
+            n["shadow"]["background"]["color"]["alpha"] = 0
+            n["blurBehind"] = False
+            g["widgets"]["normal"] = n
         if json.dumps(s, sort_keys=True) != old:
             json.dump(s, open(f, "w"), indent=1)
     # current preset (islands/flat) straight into the widget config – only when it actually changed
