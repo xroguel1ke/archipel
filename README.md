@@ -139,7 +139,8 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
 
 The widgets (wallpaper switcher, weather, system info) follow the system language: English, German,
 Spanish, French, Italian, Portuguese and Russian, anything else falls back to English. The clock date
-follows the date format from *Region & Language*. To add or fix a language, edit or copy a file in
+also uses the system language, written the way that language writes a date (German "Donnerstag ·
+3. Dezember", US English "Thursday · December 3"). To add or fix a language, edit or copy a file in
 `po/<widget>/<lang>.po` and run `po/build.sh` (needs `gettext`); the compiled files are committed.
 
 ## Security notes
