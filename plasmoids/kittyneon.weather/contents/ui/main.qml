@@ -17,6 +17,7 @@ PlasmoidItem {
     property string temp: ""
     property string glyph: ""
     property string condition: ""
+    property string outlook: ""
 
     // same rule plasmusic-toolbar uses for "player ready"
     Mpris.Mpris2Model { id: mpris }
@@ -26,7 +27,7 @@ PlasmoidItem {
     }
     Plasmoid.status: mediaActive ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
-    toolTipMainText: condition + (temp !== "" ? " · " + temp : "")
+    toolTipMainText: condition + (temp !== "" ? " · " + temp : "") + (outlook !== "" ? " · " + outlook : "")
     toolTipSubText: Plasmoid.configuration.locationName !== "auto" ? Plasmoid.configuration.locationName : ""
 
     function describe(code, day) {
@@ -43,18 +44,52 @@ PlasmoidItem {
         if (code >= 95) return ["\ue31d", "Thunderstorm"];
         return ["\ue312", ""];
     }
+    // short look at the next hours: "Rain by 21:00", "Clearing up", "Clear night", ...
+    function makeOutlook(cur, h) {
+        const wet = c => (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
+        const snowy = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+        const at = i => h.time[i].slice(11, 16);
+        const n = h.time.length;
+        for (let i = 1; i < n; i++)
+            if (h.weather_code[i] >= 95) return i === 1 ? "Storms ahead" : "Storms by " + at(i);
+        if (wet(cur.weather_code) || snowy(cur.weather_code)) {
+            for (let i = 1; i < n; i++)
+                if (!wet(h.weather_code[i]) && !snowy(h.weather_code[i]) && h.precipitation_probability[i] < 40)
+                    return i <= 2 ? "Clearing up" : "Dry by " + at(i);
+            return snowy(cur.weather_code) ? "Snow continues" : "Rain continues";
+        }
+        for (let i = 1; i < n; i++) {
+            const c = h.weather_code[i];
+            if (wet(c) || snowy(c) || h.precipitation_probability[i] >= 60)
+                return (snowy(c) ? "Snow" : "Rain") + (i === 1 ? " soon" : " by " + at(i));
+        }
+        const temps = h.temperature_2m.slice(1);
+        if (cur.temperature_2m > 0 && Math.min(...temps) <= 0) return cur.is_day ? "Freezing later" : "Frost tonight";
+        if (Math.max(...h.precipitation_probability.slice(1)) >= 35) return "Chance of showers";
+        if (Math.max(...temps) - cur.temperature_2m >= 5) return "Warming up";
+        if (cur.temperature_2m - Math.min(...temps) >= 5) return "Getting colder";
+        const codes = h.weather_code.slice(1);
+        const share = f => codes.filter(f).length / codes.length;
+        const day = cur.is_day === 1;
+        if (share(c => c === 45 || c === 48) >= 0.5) return "Foggy";
+        if (share(c => c <= 1) >= 0.6) return day ? "Sunny day" : "Clear night";
+        if (share(c => c === 3) >= 0.6) return day ? "Grey day" : "Cloudy night";
+        return day ? "Sun and clouds" : "Some clouds";
+    }
     function fetchWeather() {
         const url = "https://api.open-meteo.com/v1/forecast?latitude=" + Plasmoid.configuration.latitude
-                  + "&longitude=" + Plasmoid.configuration.longitude + "&current=temperature_2m,weather_code,is_day";
+                  + "&longitude=" + Plasmoid.configuration.longitude + "&current=temperature_2m,weather_code,is_day"
+                  + "&hourly=weather_code,precipitation_probability,temperature_2m&forecast_hours=7&timezone=auto";
         const x = new XMLHttpRequest();
         x.onreadystatechange = function () {
             if (x.readyState !== XMLHttpRequest.DONE) return;
             if (x.status !== 200) { console.warn("kittyneon.weather: request failed", x.status); return; }
             try {
-                const c = JSON.parse(x.responseText).current;
+                const r = JSON.parse(x.responseText), c = r.current;
                 const d = root.describe(c.weather_code, c.is_day === 1);
                 root.glyph = d[0]; root.condition = d[1];
                 root.temp = Math.round(c.temperature_2m) + "°C";
+                try { root.outlook = root.makeOutlook(c, r.hourly); } catch (e) { root.outlook = ""; }
             } catch (e) { console.warn("kittyneon.weather:", e); }
         };
         x.open("GET", url);
@@ -82,6 +117,11 @@ PlasmoidItem {
                 color: Kirigami.Theme.highlightColor
             }
             PC3.Label { text: root.temp }
+            PC3.Label {
+                visible: root.outlook !== ""
+                text: "· " + root.outlook
+                opacity: 0.75
+            }
         }
     }
 }
