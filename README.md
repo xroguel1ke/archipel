@@ -87,6 +87,8 @@ if you want, the packages it installed. Log out and back in afterwards.
 | `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → or mouse wheel: wallpaper (live preview), ↑ ↓ or wheel over the style box: color style, click the middle card / double-click any card / Enter applies, mouse back/forward buttons work too, Esc clears search / closes |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
 | Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget`; visualizers pause while windows cover them |
+| Panel weather (icon, temperature, short outlook) | with the panel | takes the music slot while nothing plays; the music controls appear while a player shows a track |
+| Lock + login screen follow the wallpaper | yes | also when the wallpaper is changed in the KDE settings; login screen: Plasma Login or SDDM (needs sudo once) |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
 | 66 wallpapers: 6 retro scenes (neon city, synth horizon, moon peaks, retro sea, orbit rise, dune planet) × 11 colors, light + dark | yes | drop your own into `~/Pictures/Wallpapers`; regenerate with `share/tools/wallgen.py` |
 | Klassy decoration + Darkly app style | yes | AUR |
@@ -95,7 +97,7 @@ if you want, the packages it installed. Log out and back in afterwards.
 | kitty config + live colors | yes | light mode uses swapped greys so "white" text stays readable |
 | Starship + fastfetch configs | yes | palette/logo follow the theme |
 | fish shell setup (zoxide, fzf, bat, autosuggestions) | yes | syntax + fzf colors follow the theme live; optional: fish as default shell, kitty as default terminal |
-| Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | optional Equibop install |
+| Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | optional Equibop install (repo package where available, e.g. CachyOS), autostart optional |
 | Spotify via Spicetify | yes | installs `spotify-launcher` if Spotify is missing; live switching uses Spotify's debug port (on by default, see below) |
 | Steam via Millennium + Adwaita for Steam | yes | beta software; hooks into the Steam client |
 | Claude Code `dark-ansi` theme | yes | follows the terminal colors |
@@ -127,7 +129,11 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
   is in `~/.local/share/kitty-neon-kde/aur-build.log`. Already installed `-bin`/`-git` builds
   (e.g. `darkly-bin`) count as installed and are not rebuilt.
 - **Performance:** the audio visualizers run at 30 fps, hide when nothing plays and pause while
-  windows cover them; the music title in the panel only scrolls on mouse-over.
+  windows cover them; the music title in the panel only scrolls on mouse-over. At login the theme
+  is only re-applied when something changed since the last time (app themes that updates can
+  reset – Spotify, Steam, Discord – are always refreshed).
+- **Login screen image:** the login screen runs as its own user and cannot read your home folder,
+  so the wallpaper is copied to `/usr/local/share/kittyneon-login/current.jpg` whenever it changes.
 
 ## Translations
 

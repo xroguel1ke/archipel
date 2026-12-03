@@ -46,6 +46,7 @@ AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
 echo; say "Choose what to install (Enter = default)"
 ask PANEL    "Replace your panels with the Kitty Neon island panel? (pinned apps are kept)" y
 ask DESKTOP  "Add the desktop widgets (system info, clock, audio visualizers)?" y
+ask SCREENS  "Lock screen and login screen always show your current wallpaper? (login screen: sudo once)" y
 ask WALLS    "Copy the 66 Kitty Neon wallpapers (6 scenes x 11 colors, light + dark) to your Pictures/Wallpapers folder?" y
 ask STYLE    "Install the Klassy window decoration + Darkly application style (AUR)?" y
 ask ICONS    "Install the Reversal icon theme with wallpaper-matched folder colors?" y
@@ -60,7 +61,8 @@ OPT_EQUIBOP=0; OPT_DISCORD=0
 if ls -d "$HOME/.config/"{vesktop,equibop,Vencord,Equicord,legcord} >/dev/null 2>&1 || installed vesktop || installed vesktop-bin; then
     ask DISCORD "Theme your Discord client (Vesktop/Equibop/Vencord) with the live Midnight theme?" y
 fi
-ask EQUIBOP "Install Equibop (Discord client with Equicord plugins; switches autostart from Vesktop if present)?" n
+ask EQUIBOP "Install Equibop (Discord client with Equicord plugins)?" n
+OPT_EQUIBOPAUTO=0; (( OPT_EQUIBOP )) && ask EQUIBOPAUTO "Start Equibop automatically (minimized) at login? (replaces a Vesktop autostart)" n
 OPT_SPICE=0; OPT_SPOTPORT=0
 if installed spotify-launcher || installed spotify || [[ -d "$HOME/.local/share/spotify-launcher" ]]; then
     ask SPICE "Theme Spotify with Spicetify (AUR)?" y
@@ -109,6 +111,8 @@ PATHS=(
   .local/share/plasma/plasmoids/kittyneon.switcher .local/share/plasma/plasmoids/kittyneon.sysinfo
   .local/share/plasma/plasmoids/kittyneon.clock .local/share/plasma/plasmoids/kittyneon.weather .local/share/fonts/kitty-neon
   .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
+  .local/bin/kittyneon-screens .local/state/kittyneon-screens .config/systemd/user/kittyneon-screens.path
+  .config/systemd/user/kittyneon-screens.service .config/systemd/user/default.target.wants/kittyneon-screens.path
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/kittyneon-vizpause
   .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
 )
@@ -166,7 +170,9 @@ pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma
 (( OPT_FASTFETCH )) && pkg_repo fastfetch
 (( OPT_FISH ))      && pkg_repo fish starship zoxide fzf fd bat
 (( OPT_DEFTERM ))   && pkg_repo kitty
-(( OPT_EQUIBOP ))   && pkg_aur equibop-bin
+if (( OPT_EQUIBOP )); then   # prebuilt repo package where available (CachyOS), else the AUR binary
+    if installed equibop; then :; elif pacman -Si equibop >/dev/null 2>&1; then pkg_repo equibop; else pkg_aur equibop-bin; fi
+fi
 if (( OPT_SPICE )); then
     installed spotify-launcher || installed spotify || pkg_repo spotify-launcher
     # spicetify-cli's build runs esbuild's node install script, but the PKGBUILD does not
@@ -181,7 +187,7 @@ echo; say "Installing Kitty Neon files"
 PICS=$(xdg-user-dir PICTURES 2>/dev/null); [[ -z "$PICS" || "$PICS" == "$HOME" ]] && PICS="$HOME/Pictures"
 WALLDIR="$PICS/Wallpapers"
 mkdir -p "$HOME/.local/bin" "$DATA"/{palettes,tools,templates} "$HOME/.local/share/plasma/plasmoids" "$HOME/.config/panel-colorizer/presets" "$WALLDIR"
-install -m755 "$REPO/bin/kittyneon" "$REPO/bin/kde-plugin-check" "$HOME/.local/bin/"
+install -m755 "$REPO/bin/kittyneon" "$REPO/bin/kde-plugin-check" "$REPO/bin/kittyneon-screens" "$HOME/.local/bin/"
 cp "$REPO/share/palettes/"*.json "$DATA/palettes/"
 cp "$REPO/share/tools/"*.py "$DATA/tools/"
 for pl in kittyneon.switcher kittyneon.sysinfo kittyneon.clock kittyneon.weather; do
@@ -332,11 +338,17 @@ json.dump(d, open(f, "w"), indent=2)
 EOF
     fi
 }
-if (( OPT_EQUIBOP )) && installed equibop-bin; then
+if (( OPT_EQUIBOP )) && installed equibop; then
     discord_enable equibop
-    printf '[Desktop Entry]\nType=Application\nName=Equibop (minimized)\nExec=equibop --start-minimized\nX-KDE-autostart-phase=2\n' > "$HOME/.config/autostart/equibop-minimized.desktop"
-    [[ -f "$HOME/.config/autostart/vesktop-minimized.desktop" ]] && mv "$HOME/.config/autostart/vesktop-minimized.desktop" "$STATE/vesktop-minimized.desktop.disabled"
-    ok "Equibop (autostart minimized)"; TODO+=("Equibop: start it once and log in to Discord.")
+    if (( OPT_EQUIBOPAUTO )); then
+        mkdir -p "$HOME/.config/autostart"
+        printf '[Desktop Entry]\nType=Application\nName=Equibop (minimized)\nExec=equibop --start-minimized\nX-KDE-autostart-phase=2\n' > "$HOME/.config/autostart/equibop-minimized.desktop"
+        [[ -f "$HOME/.config/autostart/vesktop-minimized.desktop" ]] && mv "$HOME/.config/autostart/vesktop-minimized.desktop" "$STATE/vesktop-minimized.desktop.disabled"
+        ok "Equibop (autostart minimized)"
+    else
+        ok "Equibop"
+    fi
+    TODO+=("Equibop: start it once and log in to Discord.")
 fi
 if (( OPT_DISCORD )); then
     DC=(); for c in vesktop equibop Vencord Equicord; do [[ -d "$HOME/.config/$c" ]] && { discord_enable "$c"; DC+=("$c"); }; done
@@ -433,6 +445,41 @@ d["theme"] = "dark-ansi"
 json.dump(d, open(f, "w"), indent=2)
 EOF
     ok "Claude Code theme dark-ansi"
+fi
+
+# Lock + login screen follow the desktop wallpaper
+if (( OPT_SCREENS )); then
+    mkdir -p "$HOME/.config/systemd/user"
+    cp "$REPO/share/systemd/kittyneon-screens."{path,service} "$HOME/.config/systemd/user/"
+    systemctl --user daemon-reload && systemctl --user enable --now kittyneon-screens.path >/dev/null 2>&1
+    LOGINDIR=/usr/local/share/kittyneon-login; LOGINIMG="$LOGINDIR/current.jpg"; GREETER=""
+    if getent passwd plasmalogin >/dev/null; then          # Plasma Login Manager
+        GREETER=/etc/plasmalogin.conf
+    elif installed sddm; then                              # SDDM: per-theme background override
+        T=$(grep -hs '^Current=' /etc/sddm.conf /etc/sddm.conf.d/*.conf | tail -1 | cut -d= -f2); T=${T:-breeze}
+        [[ -d "/usr/share/sddm/themes/$T" ]] && GREETER="/usr/share/sddm/themes/$T/theme.conf.user"
+    fi
+    if [[ -n "$GREETER" ]]; then
+        sudo install -d -m755 -o "$USER" -g "$(id -gn)" "$LOGINDIR"
+        echo "$LOGINDIR" >> "$STATE/system-files.txt"
+        if [[ ! -e "$STATE/greeter.conf.orig" && ! -e "$STATE/greeter.conf.none" ]]; then
+            if [[ -f "$GREETER" ]]; then cp "$GREETER" "$STATE/greeter.conf.orig"; else touch "$STATE/greeter.conf.none"; fi
+            echo "$GREETER" > "$STATE/greeter.conf.path"
+        fi
+        if [[ "$GREETER" == /etc/plasmalogin.conf ]]; then
+            sudo kwriteconfig6 --file "$GREETER" --group Greeter --key WallpaperPluginId org.kde.image
+            sudo kwriteconfig6 --file "$GREETER" --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$LOGINIMG"
+        else
+            sudo kwriteconfig6 --file "$GREETER" --group General --key type image
+            sudo kwriteconfig6 --file "$GREETER" --group General --key background "$LOGINIMG"
+        fi
+        sudo chmod 644 "$GREETER"
+        echo "$LOGINIMG" > "$DATA/login-image"
+        ok "Lock + login screen follow the wallpaper"
+    else
+        warn "Login screen: no Plasma Login / SDDM theme found – only the lock screen follows the wallpaper"
+    fi
+    "$HOME/.local/bin/kittyneon-screens" --force >/dev/null 2>&1 || true
 fi
 
 # Autostart

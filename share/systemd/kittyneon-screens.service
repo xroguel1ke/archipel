@@ -1,0 +1,6 @@
+[Unit]
+Description=Kitty Neon: lock/login screen = desktop wallpaper
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kittyneon-screens

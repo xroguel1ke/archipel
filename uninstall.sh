@@ -14,6 +14,7 @@ say "Restoring your configuration from before Kitty Neon"
 # Spotify: remove Spicetify patches first (needs the spicetify config that we are about to restore)
 command -v spicetify >/dev/null && { pkill -u "$USER" -x spotify; spicetify restore >/dev/null 2>&1 && ok "Spotify unpatched"; }
 
+systemctl --user disable --now kittyneon-screens.path >/dev/null 2>&1
 systemctl --user stop plasma-plasmashell.service 2>/dev/null || kquitapp6 plasmashell 2>/dev/null
 sleep 1
 while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/missing.txt"
@@ -29,10 +30,23 @@ if [[ -f "$STATE/previous-shell" ]]; then
     PREV=$(cat "$STATE/previous-shell"); [[ -n "$PREV" ]] && sudo chsh -s "$PREV" "$USER" >/dev/null && ok "Default shell restored ($PREV)"
 fi
 
-# system files (pacman hook for Millennium)
-if [[ -f "$STATE/system-files.txt" ]]; then
-    while read -r f; do [[ -n "$f" ]] && sudo rm -f "$f"; done < "$STATE/system-files.txt"; ok "System files removed"
+# login screen background (Plasma Login / SDDM theme override)
+if [[ -f "$STATE/greeter.conf.path" ]]; then
+    G=$(cat "$STATE/greeter.conf.path")
+    if [[ -f "$STATE/greeter.conf.orig" ]]; then sudo cp "$STATE/greeter.conf.orig" "$G"; else sudo rm -f "$G"; fi
+    ok "Login screen background restored"
 fi
+
+# system files (pacman hook for Millennium, geoclue config, login image folder)
+if [[ -f "$STATE/system-files.txt" ]]; then
+    while read -r f; do
+        case "$f" in
+            /usr/local/share/kittyneon-login) sudo rm -rf -- "$f" ;;   # the only folder we create
+            /*) sudo rm -f -- "$f" ;;
+        esac
+    done < <(sort -u "$STATE/system-files.txt"); ok "System files removed"
+fi
+systemctl --user daemon-reload 2>/dev/null
 
 systemctl --user start plasma-plasmashell.service 2>/dev/null || (plasmashell >/dev/null 2>&1 &)
 qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1
