@@ -113,6 +113,8 @@ PATHS=(
   .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
   .local/bin/kittyneon-screens .local/state/kittyneon-screens .config/systemd/user/kittyneon-screens.path
   .config/systemd/user/kittyneon-screens.service .config/systemd/user/default.target.wants/kittyneon-screens.path
+  .local/bin/kittyneon-brave-tabs .config/systemd/user/kittyneon-brave-tabs.path
+  .config/systemd/user/kittyneon-brave-tabs.service .config/systemd/user/default.target.wants/kittyneon-brave-tabs.path
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/kittyneon-vizpause
   .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
 )
@@ -263,6 +265,12 @@ if (( OPT_STYLE )) && installed darkly; then
     for k in MenuBarOpacity ToolBarOpacity TabBarOpacity DolphinSidebarOpacity DolphinViewOpacity; do kwriteconfig6 --file darklyrc --group Style --key $k 70; done
     kwriteconfig6 --file darklyrc --group Style --key TransparentDolphinView true
     kwriteconfig6 --file darklyrc --group Style --key MenuOpacity 80
+    # Brave/Chromium (Qt theme): darker tab strip so the active tab stands out; follows the color scheme
+    install -m755 "$REPO/bin/kittyneon-brave-tabs" "$HOME/.local/bin/"
+    mkdir -p "$HOME/.config/systemd/user"
+    cp "$REPO/share/systemd/kittyneon-brave-tabs."{path,service} "$HOME/.config/systemd/user/"
+    systemctl --user daemon-reload && systemctl --user enable --now kittyneon-brave-tabs.path >/dev/null 2>&1
+    "$HOME/.local/bin/kittyneon-brave-tabs" || true
     ok "Darkly application style"
 fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true

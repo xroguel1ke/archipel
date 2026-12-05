@@ -123,6 +123,8 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
   starts (Millennium does not allow live updates). Without the Spotify debug port, Spotify restarts
   itself the next time playback is paused.
 - **Brave** can't be themed by a script; with Theme *QT* it follows the KDE colors on its own.
+  With Darkly installed, `kittyneon-brave-tabs` darkens Brave's tab strip so the active tab stands
+  out (strength: `FACTOR` in `~/.local/bin/kittyneon-brave-tabs`; restart Brave after a theme change).
 - **Spotify updates** remove Spicetify – run `spicetify backup apply` afterwards.
 - **KDE updates** can break the rounded-corners effect; a login check offers a one-click rebuild.
 - **AUR packages that fail** are listed at the end of the package step; the full paru/yay output

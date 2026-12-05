@@ -1,0 +1,8 @@
+[Unit]
+Description=Kitty Neon: watch the color scheme (Brave tab strip contrast)
+
+[Path]
+PathChanged=%h/.config/kdeglobals
+
+[Install]
+WantedBy=default.target
