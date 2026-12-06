@@ -429,7 +429,12 @@ EOF
         > "$HOME/.local/share/applications/archipel-packages.desktop"
     kbuildsycoca6 >/dev/null 2>&1 || true
     reg_shortcut() {  # desktop-file name, label, Qt key code
-        local id="['$1','_launch','$2','$2']"
+        local id="['$1','_launch','$2','$2']" comp="/component/${1//[.-]/_}"
+        # kglobalaccel keeps the Exec line it read first; drop the component so a changed one counts
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.unregister "$1" _launch >/dev/null 2>&1
+        gdbus call --session --dest org.kde.kglobalaccel --object-path "$comp" \
+            --method org.kde.kglobalaccel.Component.cleanUp >/dev/null 2>&1
         gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
             --method org.kde.KGlobalAccel.doRegister "$id" >/dev/null 2>&1
         gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
