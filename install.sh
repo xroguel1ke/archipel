@@ -341,6 +341,26 @@ if (( OPT_DESKTOP )); then
     mkdir -p "$HOME/.local/share/kwin/scripts"; rm -rf "$HOME/.local/share/kwin/scripts/archipel-vizpause"
     cp -r "$REPO/share/kwin/archipel-vizpause" "$HOME/.local/share/kwin/scripts/"
     kwriteconfig6 --file kwinrc --group Plugins --key archipel-vizpauseEnabled true
+    # Remember Window Positions (rxappdev, GPL-3.0): windows reopen where they were. Pinned release,
+    # checked by hash. Not the minimized state: an app closed while minimized would reopen minimized
+    # (it flashes up and vanishes).
+    RWP=rememberwindowpositions; RWP_VER=v7.0.1
+    RWP_SHA=92f4f340108f5849bee04ef7278c8ca1353bf997b0997111980725e251b5d25e
+    if [[ ! -d /usr/share/kwin/scripts/$RWP && ! -d "$HOME/.local/share/kwin/scripts/$RWP" ]]; then
+        T=$(mktemp -d)
+        if curl -sfL "https://github.com/rxappdev/RememberWindowPositions/releases/download/$RWP_VER/$RWP.kwinscript" -o "$T/r.zip" \
+                && echo "$RWP_SHA  $T/r.zip" | sha256sum -c --status && bsdtar -xf "$T/r.zip" -C "$T" src; then
+            mv "$T/src" "$HOME/.local/share/kwin/scripts/$RWP"; touch "$STATE/rwp-installed"
+        else
+            warn "Remember Window Positions: download failed – skipped"
+        fi
+        rm -rf "$T"
+    fi
+    if [[ -d /usr/share/kwin/scripts/$RWP || -d "$HOME/.local/share/kwin/scripts/$RWP" ]]; then
+        kwriteconfig6 --file kwinrc --group Plugins --key ${RWP}Enabled true
+        kwriteconfig6 --file kwinrc --group Script-$RWP --key restoreMinimized false
+        ok "Windows reopen where they were"
+    fi
 fi
 kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
 kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0

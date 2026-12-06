@@ -28,7 +28,7 @@ A few questions come first (Enter = yes), then it runs on its own:
 
 | Question | Sets up |
 |---|---|
-| **Desktop** | Island panel (replaces your panels, pinned apps stay), desktop widgets; lock screen, login screen, boot menu (Limine) and boot splash (Plymouth) follow the theme |
+| **Desktop** | Island panel (replaces your panels, pinned apps stay), desktop widgets, windows reopen where they were; lock screen, login screen, boot menu (Limine) and boot splash (Plymouth) follow the theme |
 | **Look** | Klassy window decoration, Darkly application style, icons with matching folder colors, rounded corners |
 | **Terminal** | kitty, fish, Starship, fastfetch; kitty and fish become the defaults, Alacritty gets the same colors |
 | **Apps** | Themes what it finds: Discord (Vesktop/Equibop/Vencord), Spotify (Spicetify), Steam (Millennium) |
@@ -104,7 +104,7 @@ archipel doctor                   # check what is active, missing or changed
 
 ## Credits
 
-Klassy, Darkly, Panel Colorizer, Kurve, PlasMusic Toolbar, Reversal icons, Spicetify, Midnight
+Klassy, Darkly, Panel Colorizer, Remember Window Positions (rxappdev, GPL-3.0), Kurve, PlasMusic Toolbar, Reversal icons, Spicetify, Midnight
 Discord theme (refact0r), Millennium, Adwaita for Steam (tkashkin), Fluent-kde dialog frame
 (vinceliuice, GPL-3.0), Open-Meteo, GeoClue/BeaconDB, Google Fonts. Third-party parts are downloaded
 from their upstream sources during installation, except the modified dialog frame in

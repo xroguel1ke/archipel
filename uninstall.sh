@@ -63,6 +63,12 @@ EOF
     ok "Boot menu + splash restored"
 fi
 
+# Remember Window Positions: only removed if the installer downloaded it
+if [[ -f "$STATE/rwp-installed" ]]; then
+    rm -rf "$HOME/.local/share/kwin/scripts/rememberwindowpositions"
+    kwriteconfig6 --file kwinrc --group Plugins --key rememberwindowpositionsEnabled false
+fi
+
 # system files (pacman hook for Millennium, geoclue config, login image folder)
 if [[ -f "$STATE/system-files.txt" ]]; then
     while read -r f; do
