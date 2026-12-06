@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Lock screen + login screen = current desktop wallpaper.
+
+Runs from the systemd user unit archipel-screens.path whenever the desktop wallpaper changes
+(also when it is changed in the KDE settings, not only via archipel). The lock screen gets the
+wallpaper directly; the login screen gets a copy at the path stored in
+~/.local/share/archipel/login-image (set up by install.sh – the login screen runs as another
+user and cannot read your home folder).
+"""
+import os, re, shutil, subprocess, sys, urllib.parse
+from pathlib import Path
+
+HOME = Path.home()
+RC = HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+TARGET_FILE = HOME / ".local/share/archipel/login-image"
+SEEN = HOME / ".local/state/archipel-screens"
+
+
+def desktop_wallpaper():
+    grp = None
+    for line in RC.read_text(errors="replace").splitlines():
+        if line.startswith("["):
+            grp = line
+        elif grp and re.fullmatch(r"\[Containments\]\[\d+\]\[Wallpaper\]\[org\.kde\.image\]\[General\]", grp) \
+                and line.startswith("Image="):
+            return line[6:]
+    return None
+
+
+def resolve(url):
+    p = Path(urllib.parse.unquote(url.removeprefix("file://")))
+    if p.is_dir():  # wallpaper package: take the largest image
+        imgs = [f for f in (p / "contents/images").glob("*") if f.is_file()]
+        p = max(imgs, key=lambda f: f.stat().st_size) if imgs else None
+    return p if p and p.is_file() else None
+
+
+def main():
+    url = desktop_wallpaper()
+    src = resolve(url) if url else None
+    if not src:
+        return
+    target = Path(TARGET_FILE.read_text().strip()) if TARGET_FILE.exists() else None
+    key = f"{src}|{src.stat().st_mtime_ns}|{target}"
+    if SEEN.exists() and SEEN.read_text() == key and (not target or target.exists()) and "--force" not in sys.argv:
+        return
+
+    subprocess.run(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+                    "--group", "org.kde.image", "--group", "General", "--key", "Image", src.as_uri()], check=False)
+
+    if target and os.access(target.parent, os.W_OK):
+        tmp = target.with_name(".new" + target.suffix)
+        if src.suffix.lower() in (".jpg", ".jpeg"):
+            shutil.copyfile(src, tmp)
+        else:
+            subprocess.run(["magick", str(src), "-quality", "92", str(tmp)], check=True)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, target)
+
+    SEEN.parent.mkdir(parents=True, exist_ok=True)
+    SEEN.write_text(key)
+    print(f"lock/login screen: {src}")
+
+
+if __name__ == "__main__":
+    main()

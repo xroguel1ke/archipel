@@ -1,8 +1,0 @@
-[Unit]
-Description=Kitty Neon: Brave tab strip color = darkened window color
-# kdeglobals is written often while switching themes: never give up
-StartLimitIntervalSec=0
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/kittyneon-brave-tabs

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kitty Neon wallpaper generator: 6 retro scenes x 11 color variants (6 dark, 5 light).
+"""Archipel wallpaper generator: 6 retro scenes x 11 color variants (6 dark, 5 light).
 
   wallgen.py OUTDIR [--png]     render all wallpapers (2560x1440, JPEG by default)
   wallgen.py OUTDIR SCENE VARIANT

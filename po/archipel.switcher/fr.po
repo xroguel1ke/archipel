@@ -1,0 +1,81 @@
+# Archipel – plasma_applet_archipel.switcher – fr
+msgid ""
+msgstr ""
+"Project-Id-Version: archipel.switcher\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Archipel\n"
+"Language-Team: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Wallpaper & Colors"
+msgstr "Fond d'écran et couleurs"
+
+msgid "Previous (scroll, ←)"
+msgstr "Précédent (défiler, ←)"
+
+msgid "Next (scroll, →)"
+msgstr "Suivant (défiler, →)"
+
+msgid "Current wallpaper"
+msgstr "Fond d'écran actuel"
+
+msgid "Click to apply"
+msgstr "Cliquer pour appliquer"
+
+msgid "No wallpapers found"
+msgstr "Aucun fond d'écran trouvé"
+
+msgid "Put some wallpapers in ~/Pictures/Wallpapers"
+msgstr "Placez des fonds d'écran dans ~/Pictures/Wallpapers"
+
+msgid "Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply"
+msgstr "Tapez pour chercher · défiler ou ← → fond · ↑ ↓ style · clic ou Entrée applique"
+
+msgid "Colors from wallpaper"
+msgstr "Couleurs du fond d'écran"
+
+msgid "Off: the fixed Archipel palette, independent of the wallpaper"
+msgstr "Désactivé : la palette fixe Archipel, indépendante du fond d'écran"
+
+msgid "Color style (scroll here or ↑ ↓)"
+msgstr "Style de couleur (défiler ici ou ↑ ↓)"
+
+msgid "Tint surfaces"
+msgstr "Teinter les surfaces"
+
+msgid "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream."
+msgstr "Activé : les arrière-plans et le panneau prennent une légère teinte de la couleur du fond d'écran (comme Material You). Désactivé : gris foncé neutre ou crème."
+
+msgid "Desktop widgets"
+msgstr "Widgets du bureau"
+
+msgid "Open wallpaper folder"
+msgstr "Ouvrir le dossier des fonds d'écran"
+
+msgid "Close (Esc)"
+msgstr "Fermer (Échap)"
+
+msgid "Desktop widgets:"
+msgstr "Widgets du bureau :"
+
+msgid "Audio visualizer"
+msgstr "Visualiseur audio"
+
+msgid "System info"
+msgstr "Infos système"
+
+msgid "Clock"
+msgstr "Horloge"
+
+msgid "Weather:"
+msgstr "Météo :"
+
+msgid "auto (your location)"
+msgstr "auto (votre position)"
+
+msgid "Empty + Enter = automatic location, or type a city and press Enter"
+msgstr "Vide + Entrée = position automatique, ou tapez une ville et appuyez sur Entrée"

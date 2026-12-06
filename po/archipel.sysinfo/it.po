@@ -1,0 +1,28 @@
+# Archipel – plasma_applet_archipel.sysinfo – it
+msgid ""
+msgstr ""
+"Project-Id-Version: archipel.sysinfo\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Archipel\n"
+"Language-Team: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: it\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "Short label"
+msgid "CPU"
+msgstr "CPU"
+
+msgctxt "Short label"
+msgid "GPU"
+msgstr "GPU"
+
+msgctxt "Short label"
+msgid "RAM"
+msgstr "RAM"
+
+msgctxt "Short label for system uptime"
+msgid "UP"
+msgstr "ATTIVO"

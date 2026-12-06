@@ -1,0 +1,122 @@
+# Archipel – plasma_applet_archipel.weather – it
+msgid ""
+msgstr ""
+"Project-Id-Version: archipel.weather\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Archipel\n"
+"Language-Team: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: it\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "Current weather"
+msgid "Clear"
+msgstr "Sereno"
+
+msgctxt "Current weather"
+msgid "Partly cloudy"
+msgstr "Parzialmente nuvoloso"
+
+msgctxt "Current weather"
+msgid "Overcast"
+msgstr "Coperto"
+
+msgctxt "Current weather"
+msgid "Fog"
+msgstr "Nebbia"
+
+msgctxt "Current weather"
+msgid "Drizzle"
+msgstr "Pioviggine"
+
+msgctxt "Current weather"
+msgid "Rain"
+msgstr "Pioggia"
+
+msgctxt "Current weather"
+msgid "Snow"
+msgstr "Neve"
+
+msgctxt "Current weather"
+msgid "Showers"
+msgstr "Rovesci"
+
+msgctxt "Current weather"
+msgid "Snow showers"
+msgstr "Rovesci di neve"
+
+msgctxt "Current weather"
+msgid "Thunderstorm"
+msgstr "Temporale"
+
+msgid "Storms ahead"
+msgstr "Temporale in arrivo"
+
+msgctxt "%1 = time"
+msgid "Storms by %1"
+msgstr "Temporale alle %1"
+
+msgid "Clearing up"
+msgstr "Si rasserena"
+
+msgctxt "%1 = time"
+msgid "Dry by %1"
+msgstr "Asciutto dalle %1"
+
+msgid "Snow continues"
+msgstr "Continua a nevicare"
+
+msgid "Rain continues"
+msgstr "Continua a piovere"
+
+msgid "Snow soon"
+msgstr "Neve a breve"
+
+msgctxt "%1 = time"
+msgid "Snow by %1"
+msgstr "Neve alle %1"
+
+msgid "Rain soon"
+msgstr "Pioggia a breve"
+
+msgctxt "%1 = time"
+msgid "Rain by %1"
+msgstr "Pioggia alle %1"
+
+msgid "Freezing later"
+msgstr "Gelo più tardi"
+
+msgid "Frost tonight"
+msgstr "Gelo stanotte"
+
+msgid "Chance of showers"
+msgstr "Possibili rovesci"
+
+msgid "Warming up"
+msgstr "Si riscalda"
+
+msgid "Getting colder"
+msgstr "Si raffredda"
+
+msgid "Foggy"
+msgstr "Nebbioso"
+
+msgid "Sunny day"
+msgstr "Giornata di sole"
+
+msgid "Clear night"
+msgstr "Notte serena"
+
+msgid "Grey day"
+msgstr "Giornata grigia"
+
+msgid "Cloudy night"
+msgstr "Notte nuvolosa"
+
+msgid "Sun and clouds"
+msgstr "Sole e nuvole"
+
+msgid "Some clouds"
+msgstr "Qualche nuvola"

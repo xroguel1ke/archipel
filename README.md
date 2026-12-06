@@ -1,4 +1,4 @@
-# Kitty Neon for KDE Plasma 6
+# Archipel for KDE Plasma 6
 
 A wallpaper-driven theme for KDE Plasma 6 (Arch/CachyOS): pick a wallpaper and the whole desktop
 follows – KDE colors (light **and** dark), panel, icons, kitty, Starship, fastfetch, Discord, Spotify,
@@ -19,8 +19,8 @@ Steam and more, Material-You style. Inspired by Caelestia.
 
 ```bash
 sudo pacman -S --needed git
-git clone https://github.com/xroguel1ke/kitty-neon-kde.git ~/Projects/kitty-neon-kde
-cd ~/Projects/kitty-neon-kde
+git clone https://github.com/xroguel1ke/archipel.git ~/Projects/archipel
+cd ~/Projects/archipel
 ```
 
 ### 3. Run the installer
@@ -50,7 +50,7 @@ Every part is optional – just press Enter for the recommended answer:
 | Re-apply the theme after every login | yes |
 
 Before changing anything, the installer backs up every file it touches
-(`~/.local/share/kitty-neon-kde/backup.tar`). Running it again later is safe – the first,
+(`~/.local/share/archipel-kde/backup.tar`). Running it again later is safe – the first,
 original backup is kept.
 
 ### 4. Finish
@@ -67,7 +67,7 @@ Then press **Meta+Space** and pick a wallpaper.
 ### Updating
 
 ```bash
-cd ~/Projects/kitty-neon-kde && git pull && ./install.sh
+cd ~/Projects/archipel && git pull && ./install.sh
 ```
 
 ## Uninstall
@@ -77,16 +77,16 @@ cd ~/Projects/kitty-neon-kde && git pull && ./install.sh
 ```
 
 Restores the backup the installer made of every file it touched (kept in
-`~/.local/share/kitty-neon-kde`), un-patches Spotify, removes the system files it added and,
+`~/.local/share/archipel-kde`), un-patches Spotify, removes the system files it added and,
 if you want, the packages it installed. Log out and back in afterwards.
 
 ## What you get
 
 | Part | Optional | Notes |
 |---|---|---|
-| `kittyneon` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → or mouse wheel: wallpaper (live preview), ↑ ↓ or wheel over the style box: color style, click the middle card / double-click any card / Enter applies, mouse back/forward buttons work too, Esc clears search / closes |
+| `archipel` theme tool + wallpaper switcher (Meta+Space) | no | type to search, ← → or mouse wheel: wallpaper (live preview), ↑ ↓ or wheel over the style box: color style, click the middle card / double-click any card / Enter applies, mouse back/forward buttons work too, Esc clears search / closes |
 | Island panel (Panel Colorizer) | yes | flat bar when a window is maximized; pinned apps are kept |
-| Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `kittyneon widget`; visualizers pause while windows cover them |
+| Desktop widgets (system info, clock with date + weather, audio visualizers) | yes | toggle each one in the switcher (⚙) or with `archipel widget`; visualizers pause while windows cover them |
 | Panel weather (icon, temperature, short outlook) | with the panel | takes the music slot while nothing plays; the music controls appear while a player shows a track |
 | Lock + login screen follow the wallpaper | yes | also when the wallpaper is changed in the KDE settings; login screen: Plasma Login or SDDM (needs sudo once) |
 | Plasma style with rounded, blurred flyouts | no | Wi-Fi, volume, Bluetooth … look the same with and without maximized windows |
@@ -105,13 +105,13 @@ if you want, the packages it installed. Log out and back in afterwards.
 ## Using it
 
 ```bash
-kittyneon wallpaper ~/Pictures/Wallpapers/neon-city-rosa.jpg   # set wallpaper (+ colors in auto mode)
-kittyneon auto on|off        # colors from the wallpaper, or the fixed Kitty Neon palette
-kittyneon tint on|off        # surfaces lightly tinted (Material-like) or neutral grey/cream
-kittyneon style tonalspot    # color style (Material-You-like): neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
-kittyneon apply              # re-apply the current state
-kittyneon widget visualizer off   # desktop widgets: visualizer, sysinfo, clock
-kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyneon weather Hamburg`
+archipel wallpaper ~/Pictures/Wallpapers/neon-city-rosa.jpg   # set wallpaper (+ colors in auto mode)
+archipel auto on|off        # colors from the wallpaper, or the fixed Archipel palette
+archipel tint on|off        # surfaces lightly tinted (Material-like) or neutral grey/cream
+archipel style tonalspot    # color style (Material-You-like): neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
+archipel apply              # re-apply the current state
+archipel widget visualizer off   # desktop widgets: visualizer, sysinfo, clock
+archipel weather auto       # weather location: auto (GeoClue) or e.g. `archipel weather Hamburg`
 ```
 
 ## Good to know
@@ -123,19 +123,19 @@ kittyneon weather auto       # weather location: auto (GeoClue) or e.g. `kittyne
   starts (Millennium does not allow live updates). Without the Spotify debug port, Spotify restarts
   itself the next time playback is paused.
 - **Brave** can't be themed by a script; with Theme *QT* it follows the KDE colors on its own.
-  With Darkly installed, `kittyneon-brave-tabs` darkens Brave's tab strip so the active tab stands
-  out (strength: `FACTOR` in `~/.local/bin/kittyneon-brave-tabs`; restart Brave after a theme change).
+  With Darkly installed, `archipel-brave-tabs` darkens Brave's tab strip so the active tab stands
+  out (strength: `FACTOR` in `~/.local/bin/archipel-brave-tabs`; restart Brave after a theme change).
 - **Spotify updates** remove Spicetify – run `spicetify backup apply` afterwards.
 - **KDE updates** can break the rounded-corners effect; a login check offers a one-click rebuild.
 - **AUR packages that fail** are listed at the end of the package step; the full paru/yay output
-  is in `~/.local/share/kitty-neon-kde/aur-build.log`. Already installed `-bin`/`-git` builds
+  is in `~/.local/share/archipel-kde/aur-build.log`. Already installed `-bin`/`-git` builds
   (e.g. `darkly-bin`) count as installed and are not rebuilt.
 - **Performance:** the audio visualizers run at 30 fps, hide when nothing plays and pause while
   windows cover them; the music title in the panel only scrolls on mouse-over. At login the theme
   is only re-applied when something changed since the last time (app themes that updates can
   reset – Spotify, Steam, Discord – are always refreshed).
 - **Login screen image:** the login screen runs as its own user and cannot read your home folder,
-  so the wallpaper is copied to `/usr/local/share/kittyneon-login/current.jpg` whenever it changes.
+  so the wallpaper is copied to `/usr/local/share/archipel-login/current.jpg` whenever it changes.
 
 ## Translations
 

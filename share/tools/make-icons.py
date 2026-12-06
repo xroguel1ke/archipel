@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Install the Reversal icon theme (pink base) and build the Kitty Neon icon overlays.
+"""Install the Reversal icon theme (pink base) and build the Archipel icon overlays.
 
 - installs Reversal-pink + Reversal-pink-dark into ~/.local/share/icons (from the upstream git repo)
 - makes tray/status icons recolorable (ColorScheme-Text + FollowsColorScheme), so they stay
   readable in light AND dark mode
-- builds small overlay themes KittyNeon-<color>[-dark] that only swap the folder colors,
-  so kittyneon can match folder colors to the wallpaper accent
+- builds small overlay themes Archipel-<color>[-dark] that only swap the folder colors,
+  so archipel can match folder colors to the wallpaper accent
 """
 import collections, colorsys, json, os, re, shutil, subprocess, sys, tempfile
 
 HOME = os.path.expanduser("~")
 ICONS = f"{HOME}/.local/share/icons"
-DATA = f"{HOME}/.local/share/kittyneon"
+DATA = f"{HOME}/.local/share/archipel"
 REPO = "https://github.com/yeyushengfan258/Reversal-icon-theme"
 
 
@@ -98,7 +98,7 @@ def main():
                 return s * (1 - abs(l - .5))
             info[c] = max((h for h, _ in cnt.most_common(8)), key=score)
             for suf, base in (("", "Reversal-pink"), ("-dark", "Reversal-pink-dark")):
-                t = f"{ICONS}/KittyNeon-{c}{suf}"
+                t = f"{ICONS}/Archipel-{c}{suf}"
                 shutil.rmtree(t, ignore_errors=True)
                 os.makedirs(f"{t}/places/scalable")
                 os.makedirs(f"{t}/status/scalable")
@@ -107,7 +107,7 @@ def main():
                 if steam_svg:
                     open(f"{t}/status/scalable/steam_tray_mono.svg", "w").write(steam_svg)
                 open(f"{t}/index.theme", "w").write(
-                    f"[Icon Theme]\nName=KittyNeon-{c}{suf}\nComment=Reversal {c} (Kitty Neon overlay)\n"
+                    f"[Icon Theme]\nName=Archipel-{c}{suf}\nComment=Reversal {c} (Archipel overlay)\n"
                     f"Inherits={base},hicolor,breeze\nFollowsColorScheme=true\n"
                     "Directories=places/scalable,status/scalable\n\n"
                     "[places/scalable]\nSize=64\nContext=Places\nMinSize=16\nMaxSize=512\nType=Scalable\n\n"
@@ -115,7 +115,7 @@ def main():
         os.makedirs(f"{DATA}/iconcolors", exist_ok=True)
         json.dump(info, open(f"{DATA}/iconcolors/colors.json", "w"), indent=1)
         for t in os.listdir(ICONS):
-            if t.startswith(("Reversal-pink", "KittyNeon-")):
+            if t.startswith(("Reversal-pink", "Archipel-")):
                 subprocess.run(["gtk-update-icon-cache", "-f", "-q", f"{ICONS}/{t}"], stderr=subprocess.DEVNULL)
         print(f"Icons installed ({len(info)} color overlays).")
     finally:

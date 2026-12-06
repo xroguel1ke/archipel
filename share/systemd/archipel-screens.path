@@ -1,0 +1,8 @@
+[Unit]
+Description=Archipel: watch the desktop wallpaper (lock/login screen)
+
+[Path]
+PathChanged=%h/.config/plasma-org.kde.plasma.desktop-appletsrc
+
+[Install]
+WantedBy=default.target

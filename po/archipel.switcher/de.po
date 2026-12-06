@@ -1,0 +1,81 @@
+# Archipel – plasma_applet_archipel.switcher – de
+msgid ""
+msgstr ""
+"Project-Id-Version: archipel.switcher\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Archipel\n"
+"Language-Team: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Wallpaper & Colors"
+msgstr "Hintergrund & Farben"
+
+msgid "Previous (scroll, ←)"
+msgstr "Zurück (scrollen, ←)"
+
+msgid "Next (scroll, →)"
+msgstr "Weiter (scrollen, →)"
+
+msgid "Current wallpaper"
+msgstr "Aktueller Hintergrund"
+
+msgid "Click to apply"
+msgstr "Klicken zum Anwenden"
+
+msgid "No wallpapers found"
+msgstr "Keine Hintergründe gefunden"
+
+msgid "Put some wallpapers in ~/Pictures/Wallpapers"
+msgstr "Lege Hintergrundbilder in ~/Pictures/Wallpapers ab"
+
+msgid "Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply"
+msgstr "Tippen zum Suchen · Scrollen oder ← → Hintergrund · ↑ ↓ Stil · Klick oder Enter anwenden"
+
+msgid "Colors from wallpaper"
+msgstr "Farben aus dem Hintergrund"
+
+msgid "Off: the fixed Archipel palette, independent of the wallpaper"
+msgstr "Aus: feste Archipel-Palette, unabhängig vom Hintergrund"
+
+msgid "Color style (scroll here or ↑ ↓)"
+msgstr "Farbstil (hier scrollen oder ↑ ↓)"
+
+msgid "Tint surfaces"
+msgstr "Flächen tönen"
+
+msgid "On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream."
+msgstr "An: Hintergründe und Leiste bekommen einen leichten Ton der Hintergrundfarbe (wie Material You). Aus: neutrales Dunkelgrau oder Creme."
+
+msgid "Desktop widgets"
+msgstr "Desktop-Widgets"
+
+msgid "Open wallpaper folder"
+msgstr "Hintergrundordner öffnen"
+
+msgid "Close (Esc)"
+msgstr "Schließen (Esc)"
+
+msgid "Desktop widgets:"
+msgstr "Desktop-Widgets:"
+
+msgid "Audio visualizer"
+msgstr "Audio-Visualizer"
+
+msgid "System info"
+msgstr "Systeminfo"
+
+msgid "Clock"
+msgstr "Uhr"
+
+msgid "Weather:"
+msgstr "Wetter:"
+
+msgid "auto (your location)"
+msgstr "automatisch (dein Standort)"
+
+msgid "Empty + Enter = automatic location, or type a city and press Enter"
+msgstr "Leer + Enter = automatischer Standort, oder Stadt eingeben und Enter drücken"

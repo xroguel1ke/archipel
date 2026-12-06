@@ -1,4 +1,4 @@
-// Kitty Neon – Plasma layout (run via org.kde.PlasmaShell.evaluateScript)
+// Archipel – Plasma layout (run via org.kde.PlasmaShell.evaluateScript)
 // Placeholders replaced by install.sh: @PRESETS@ @WANT_PANEL@ @WANT_DESKTOP@
 
 var presets = "@PRESETS@";
@@ -39,7 +39,7 @@ if (@WANT_PANEL@) {
         m.writeConfig("textScrollingBehaviour", 1);
         m.writeConfig("pauseTextScrollingWhileMediaIsNotPlaying", true);
     }
-    p.addWidget("kittyneon.weather");
+    p.addWidget("archipel.weather");
     p.addWidget("org.kde.plasma.panelspacer");
 
     // middle island: dock
@@ -50,7 +50,7 @@ if (@WANT_PANEL@) {
     p.addWidget("org.kde.plasma.panelspacer");
 
     // right island: wallpaper switcher, tray, clock
-    var sw = p.addWidget("kittyneon.switcher");
+    var sw = p.addWidget("archipel.switcher");
     if (sw) { sw.currentConfigGroup = ["Shortcuts"]; sw.writeConfig("global", "Meta+Space"); }
     p.addWidget("org.kde.plasma.systemtray");
     var c = p.addWidget("org.kde.plasma.digitalclock");
@@ -74,10 +74,10 @@ if (@WANT_PANEL@) {
         pc.writeConfig("enableDBusService", true);
         pc.writeConfig("presetAutoloading", JSON.stringify({
             enabled: true, filterByScreen: true,
-            normal: presets + "KittyNeon Islands",
-            floating: presets + "KittyNeon Islands",
-            maximized: presets + "KittyNeon Flat",
-            fullscreenWindow: presets + "KittyNeon Flat"
+            normal: presets + "Archipel Islands",
+            floating: presets + "Archipel Islands",
+            maximized: presets + "Archipel Flat",
+            fullscreenWindow: presets + "Archipel Flat"
         }));
     }
 }
@@ -86,11 +86,11 @@ if (@WANT_DESKTOP@) {
     var d = desktops()[0];
     var g = screenGeometry(d.screen);
     d.widgets().forEach(function (w) {
-        if (["org.kde.plasma.digitalclock", "org.kde.plasma.systemmonitor", "kittyneon.clock",
-             "kittyneon.sysinfo", "luisbocanegra.audio.visualizer"].indexOf(w.type) >= 0) w.remove();
+        if (["org.kde.plasma.digitalclock", "org.kde.plasma.systemmonitor", "archipel.clock",
+             "archipel.sysinfo", "luisbocanegra.audio.visualizer"].indexOf(w.type) >= 0) w.remove();
     });
-    d.addWidget("kittyneon.sysinfo", 32, 32, 340, 112);
-    d.addWidget("kittyneon.clock", Math.round(g.width / 2 - 300), 22, 600, 190);
+    d.addWidget("archipel.sysinfo", 32, 32, 340, 112);
+    d.addWidget("archipel.clock", Math.round(g.width / 2 - 300), 22, 600, 190);
     var vh = 388, vy = Math.round((g.height - 60) / 2 - vh / 2);
     ["left", "right"].forEach(function (side) {
         var v = d.addWidget("luisbocanegra.audio.visualizer", side == "left" ? 0 : g.width - 256, vy, 256, vh);

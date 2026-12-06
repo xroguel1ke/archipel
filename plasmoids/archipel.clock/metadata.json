@@ -1,0 +1,18 @@
+{
+  "KPlugin": {
+    "Id": "archipel.clock",
+    "Name": "Archipel Clock",
+    "Description": "Large desktop clock that adapts to light/dark",
+    "Icon": "preferences-system-time",
+    "Category": "Date and Time",
+    "License": "GPL",
+    "Version": "1.0",
+    "Authors": [
+      {
+        "Name": "xroguel1ke"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

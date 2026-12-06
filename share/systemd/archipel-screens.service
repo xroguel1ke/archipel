@@ -1,0 +1,12 @@
+[Unit]
+Description=Archipel: lock/login screen = desktop wallpaper
+# the panel config is written many times while browsing wallpapers: never give up
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# debounce: wait until the wallpaper settles (triggers during the wait are merged into this run)
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=%h/.local/bin/archipel-screens
+Nice=15
+IOSchedulingClass=idle

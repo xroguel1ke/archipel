@@ -1,0 +1,18 @@
+#!/bin/sh
+# Archipel: make the active tab stand out in Brave/Chromium with the Qt theme.
+# With the Qt theme the active tab gets the window color and the tab strip the color the
+# Darkly style paints title bars with ([WM] inactiveBackground, read from darklyrc first).
+# In most color schemes the two are nearly identical, so the tab strip color is derived
+# from the window color of the current scheme here. Runs on every color scheme change
+# (archipel-brave-tabs.path); Brave may need a restart to pick up a new color.
+FACTOR=80   # light schemes: tab strip brightness in percent of the window color (lower = darker)
+win=$(kreadconfig6 --file kdeglobals --group Colors:Window --key BackgroundNormal)
+[ -n "$win" ] || exit 0
+new=$(echo "$win" | awk -F, -v f="$FACTOR" '{
+  l=0.299*$1+0.587*$2+0.114*$3
+  if (l>128)      { r=$1*f/100; g=$2*f/100; b=$3*f/100 }   # light: darken
+  else if (l>=45) { r=$1*0.6;   g=$2*0.6;   b=$3*0.6 }     # dark: darken
+  else            { r=$1+30;    g=$2+30;    b=$3+30 }      # very dark: lighten
+  printf "%d,%d,%d", r, g, b }')
+old=$(kreadconfig6 --file darklyrc --group WM --key inactiveBackground --default "")
+[ "$old" = "$new" ] || kwriteconfig6 --file darklyrc --group WM --key inactiveBackground "$new"

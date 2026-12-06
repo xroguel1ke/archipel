@@ -1,0 +1,122 @@
+# Archipel – plasma_applet_archipel.weather – de
+msgid ""
+msgstr ""
+"Project-Id-Version: archipel.weather\n"
+"PO-Revision-Date: 2026-12-03 20:00+0100\n"
+"Last-Translator: Archipel\n"
+"Language-Team: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "Current weather"
+msgid "Clear"
+msgstr "Klar"
+
+msgctxt "Current weather"
+msgid "Partly cloudy"
+msgstr "Teils bewölkt"
+
+msgctxt "Current weather"
+msgid "Overcast"
+msgstr "Bedeckt"
+
+msgctxt "Current weather"
+msgid "Fog"
+msgstr "Nebel"
+
+msgctxt "Current weather"
+msgid "Drizzle"
+msgstr "Nieselregen"
+
+msgctxt "Current weather"
+msgid "Rain"
+msgstr "Regen"
+
+msgctxt "Current weather"
+msgid "Snow"
+msgstr "Schnee"
+
+msgctxt "Current weather"
+msgid "Showers"
+msgstr "Schauer"
+
+msgctxt "Current weather"
+msgid "Snow showers"
+msgstr "Schneeschauer"
+
+msgctxt "Current weather"
+msgid "Thunderstorm"
+msgstr "Gewitter"
+
+msgid "Storms ahead"
+msgstr "Gewitter naht"
+
+msgctxt "%1 = time"
+msgid "Storms by %1"
+msgstr "Gewitter ab %1"
+
+msgid "Clearing up"
+msgstr "Klart auf"
+
+msgctxt "%1 = time"
+msgid "Dry by %1"
+msgstr "Trocken ab %1"
+
+msgid "Snow continues"
+msgstr "Schneit weiter"
+
+msgid "Rain continues"
+msgstr "Regnet weiter"
+
+msgid "Snow soon"
+msgstr "Bald Schnee"
+
+msgctxt "%1 = time"
+msgid "Snow by %1"
+msgstr "Schnee ab %1"
+
+msgid "Rain soon"
+msgstr "Bald Regen"
+
+msgctxt "%1 = time"
+msgid "Rain by %1"
+msgstr "Regen ab %1"
+
+msgid "Freezing later"
+msgstr "Später Frost"
+
+msgid "Frost tonight"
+msgstr "Frost heute Nacht"
+
+msgid "Chance of showers"
+msgstr "Schauer möglich"
+
+msgid "Warming up"
+msgstr "Wird wärmer"
+
+msgid "Getting colder"
+msgstr "Wird kälter"
+
+msgid "Foggy"
+msgstr "Neblig"
+
+msgid "Sunny day"
+msgstr "Sonniger Tag"
+
+msgid "Clear night"
+msgstr "Klare Nacht"
+
+msgid "Grey day"
+msgstr "Grauer Tag"
+
+msgid "Cloudy night"
+msgstr "Wolkige Nacht"
+
+msgid "Sun and clouds"
+msgstr "Sonne und Wolken"
+
+msgid "Some clouds"
+msgstr "Ein paar Wolken"

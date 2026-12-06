@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Kitty Neon for KDE Plasma 6 – installer
+# Archipel for KDE Plasma 6 – installer
 # Usage: ./install.sh            interactive
 #        ./install.sh --defaults  accept the default answer for every question (no prompts)
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
-STATE="$HOME/.local/share/kitty-neon-kde"
-DATA="$HOME/.local/share/kittyneon"
+STATE="$HOME/.local/share/archipel-kde"
+DATA="$HOME/.local/share/archipel"
 DEFAULTS=0; [[ "${1:-}" == "--defaults" ]] && DEFAULTS=1
 TODO=()          # things the user must do by hand afterwards
 NEWPKGS=()       # packages installed by this script (for uninstall)
@@ -32,7 +32,7 @@ ask() {
 }
 
 # ---------------------------------------------------------------- checks
-say "Kitty Neon for KDE Plasma 6"
+say "Archipel for KDE Plasma 6"
 [[ "$EUID" -eq 0 ]] && { echo "Please run as your normal user (not root)."; exit 1; }
 have pacman || { echo "This installer supports Arch-based systems (pacman) only."; exit 1; }
 have plasmashell || { echo "KDE Plasma is not installed."; exit 1; }
@@ -40,20 +40,22 @@ PLASMA_VER=$(plasmashell --version 2>/dev/null | awk '{print $2}')
 [[ "${PLASMA_VER%%.*}" == 6 ]] || warn "Made for Plasma 6, found $PLASMA_VER – continuing anyway."
 AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
 [[ -z "$AUR" ]] && warn "No AUR helper (paru/yay) found – AUR parts (panel widgets, Klassy, Darkly, Equibop, Spicetify, Millennium) will be skipped."
-[[ -f "$STATE/installed" ]] && warn "Kitty Neon seems to be installed already – re-running updates it (your original backup is kept)."
+# the theme was called "Kitty Neon" before; its files and backup use the old names
+[[ -d "$HOME/.local/share/kitty-neon-kde" ]] && { echo "An install of the old version (Kitty Neon) was found. Remove it first with the old uninstaller:"; echo "  git -C \"$REPO\" checkout kitty-neon-final && \"$REPO/uninstall.sh\" && git -C \"$REPO\" checkout main"; exit 1; }
+[[ -f "$STATE/installed" ]] && warn "Archipel seems to be installed already – re-running updates it (your original backup is kept)."
 
 # ---------------------------------------------------------------- questions
 echo; say "Choose what to install (Enter = default)"
-ask PANEL    "Replace your panels with the Kitty Neon island panel? (pinned apps are kept)" y
+ask PANEL    "Replace your panels with the Archipel island panel? (pinned apps are kept)" y
 ask DESKTOP  "Add the desktop widgets (system info, clock, audio visualizers)?" y
 ask SCREENS  "Lock screen and login screen always show your current wallpaper? (login screen: sudo once)" y
-ask WALLS    "Copy the 66 Kitty Neon wallpapers (6 scenes x 11 colors, light + dark) to your Pictures/Wallpapers folder?" y
+ask WALLS    "Copy the 66 Archipel wallpapers (6 scenes x 11 colors, light + dark) to your Pictures/Wallpapers folder?" y
 ask STYLE    "Install the Klassy window decoration + Darkly application style (AUR)?" y
 ask ICONS    "Install the Reversal icon theme with wallpaper-matched folder colors?" y
 ask ROUNDED  "Install the rounded-corners KWin effect (AUR, rebuilt automatically after KDE updates)?" y
-ask KITTY    "Use the Kitty Neon kitty.conf (font, transparency, tabs)? (No = only add the color include)" y
-ask STARSHIP "Install Starship prompt with the Kitty Neon config?" y
-ask FASTFETCH "Install fastfetch with the Kitty Neon config?" y
+ask KITTY    "Use the Archipel kitty.conf (font, transparency, tabs)? (No = only add the color include)" y
+ask STARSHIP "Install Starship prompt with the Archipel config?" y
+ask FASTFETCH "Install fastfetch with the Archipel config?" y
 ask FISH "Install the fish shell setup (Starship prompt, zoxide, fzf, bat, colored autosuggestions)?" y
 OPT_DEFSHELL=0; (( OPT_FISH )) && [[ "$(getent passwd "$USER" | cut -d: -f7)" != */fish ]] && ask DEFSHELL "Make fish your default shell?" y
 ask DEFTERM "Make kitty your default terminal (Ctrl+Alt+T, 'Open terminal here')?" y
@@ -98,25 +100,25 @@ mkdir -p "$STATE"
 PATHS=(
   .config/kdeglobals .config/kwinrc .config/plasma-org.kde.plasma.desktop-appletsrc .config/plasmashellrc
   .config/plasmarc .config/kscreenlockerrc .config/kglobalshortcutsrc .config/klassy .config/darklyrc
-  .config/kitty/kitty.conf .config/kitty/kittyneon-colors.conf .config/starship.toml .config/fastfetch
-  .config/fish/config.fish .config/fish/conf.d/kittyneon.fish .config/fish/fish_variables .config/fish/functions/fastfetch.fish
+  .config/kitty/kitty.conf .config/kitty/archipel-colors.conf .config/starship.toml .config/fastfetch
+  .config/fish/config.fish .config/fish/conf.d/archipel.fish .config/fish/fish_variables .config/fish/functions/fastfetch.fish
   .config/panel-colorizer .config/spicetify .config/spotify-launcher.conf .config/millennium
   .config/vesktop/settings/settings.json .config/equibop/settings/settings.json
-  .config/vesktop/themes/kittyneon.theme.css .config/equibop/themes/kittyneon.theme.css
-  .config/autostart/kittyneon.desktop .config/autostart/kde-plugin-check.desktop
+  .config/vesktop/themes/archipel.theme.css .config/equibop/themes/archipel.theme.css
+  .config/autostart/archipel.desktop .config/autostart/kde-plugin-check.desktop
   .config/autostart/equibop-minimized.desktop .config/autostart/vesktop-minimized.desktop
   .config/gtk-3.0/settings.ini .config/gtk-4.0/settings.ini .config/gtk-3.0/colors.css .config/gtk-4.0/colors.css
   .claude/settings.json
-  .local/share/kittyneon .local/share/color-schemes/KittyNeonA.colors .local/share/color-schemes/KittyNeonB.colors
-  .local/share/plasma/plasmoids/kittyneon.switcher .local/share/plasma/plasmoids/kittyneon.sysinfo
-  .local/share/plasma/plasmoids/kittyneon.clock .local/share/plasma/plasmoids/kittyneon.weather .local/share/fonts/kitty-neon
-  .local/bin/kittyneon .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
-  .local/bin/kittyneon-screens .local/state/kittyneon-screens .config/systemd/user/kittyneon-screens.path
-  .config/systemd/user/kittyneon-screens.service .config/systemd/user/default.target.wants/kittyneon-screens.path
-  .local/bin/kittyneon-brave-tabs .config/systemd/user/kittyneon-brave-tabs.path
-  .config/systemd/user/kittyneon-brave-tabs.service .config/systemd/user/default.target.wants/kittyneon-brave-tabs.path
-  .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/kittyneon-vizpause
-  .cache/kittyneon .config/cava .config/dconf/user .local/share/plasma/desktoptheme/kittyneon
+  .local/share/archipel .local/share/color-schemes/ArchipelA.colors .local/share/color-schemes/ArchipelB.colors
+  .local/share/plasma/plasmoids/archipel.switcher .local/share/plasma/plasmoids/archipel.sysinfo
+  .local/share/plasma/plasmoids/archipel.clock .local/share/plasma/plasmoids/archipel.weather .local/share/fonts/archipel
+  .local/bin/archipel .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
+  .local/bin/archipel-screens .local/state/archipel-screens .config/systemd/user/archipel-screens.path
+  .config/systemd/user/archipel-screens.service .config/systemd/user/default.target.wants/archipel-screens.path
+  .local/bin/archipel-brave-tabs .config/systemd/user/archipel-brave-tabs.path
+  .config/systemd/user/archipel-brave-tabs.service .config/systemd/user/default.target.wants/archipel-brave-tabs.path
+  .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/archipel-vizpause
+  .cache/archipel .config/cava .config/dconf/user .local/share/plasma/desktoptheme/archipel
 )
 if [[ ! -f "$STATE/backup.tar" ]]; then
     : > "$STATE/existed.txt"; : > "$STATE/missing.txt"
@@ -185,18 +187,18 @@ fi
 (( OPT_STEAM ))     && pkg_aur millennium
 
 # ---------------------------------------------------------------- files
-echo; say "Installing Kitty Neon files"
+echo; say "Installing Archipel files"
 PICS=$(xdg-user-dir PICTURES 2>/dev/null); [[ -z "$PICS" || "$PICS" == "$HOME" ]] && PICS="$HOME/Pictures"
 WALLDIR="$PICS/Wallpapers"
 mkdir -p "$HOME/.local/bin" "$DATA"/{palettes,tools,templates} "$HOME/.local/share/plasma/plasmoids" "$HOME/.config/panel-colorizer/presets" "$WALLDIR"
-install -m755 "$REPO/bin/kittyneon" "$REPO/bin/kde-plugin-check" "$REPO/bin/kittyneon-screens" "$HOME/.local/bin/"
+install -m755 "$REPO/bin/archipel" "$REPO/bin/kde-plugin-check" "$REPO/bin/archipel-screens" "$HOME/.local/bin/"
 cp "$REPO/share/palettes/"*.json "$DATA/palettes/"
 cp "$REPO/share/tools/"*.py "$DATA/tools/"
-for pl in kittyneon.switcher kittyneon.sysinfo kittyneon.clock kittyneon.weather; do
+for pl in archipel.switcher archipel.sysinfo archipel.clock archipel.weather; do
     rm -rf "$HOME/.local/share/plasma/plasmoids/$pl"; cp -r "$REPO/plasmoids/$pl" "$HOME/.local/share/plasma/plasmoids/"
 done
-sed -i "s|@HOME@|$HOME|g; s|@WALLDIR@|$WALLDIR|g" "$HOME/.local/share/plasma/plasmoids/kittyneon.switcher/contents/ui/main.qml"
-for pr in "KittyNeon Islands" "KittyNeon Flat"; do
+sed -i "s|@HOME@|$HOME|g; s|@WALLDIR@|$WALLDIR|g" "$HOME/.local/share/plasma/plasmoids/archipel.switcher/contents/ui/main.qml"
+for pr in "Archipel Islands" "Archipel Flat"; do
     rm -rf "$HOME/.config/panel-colorizer/presets/$pr"; cp -r "$REPO/share/panel-colorizer/$pr" "$HOME/.config/panel-colorizer/presets/"
 done
 # start menu logo template (CachyOS logo recolored per palette; only on CachyOS)
@@ -205,7 +207,7 @@ CL=/usr/share/icons/hicolor/scalable/apps/org.cachyos.hello.svg
 ok "Theme tool, widgets and presets"
 
 # fonts (OFL, from the Google Fonts repository)
-FD="$HOME/.local/share/fonts/kitty-neon"; mkdir -p "$FD"
+FD="$HOME/.local/share/fonts/archipel"; mkdir -p "$FD"
 for u in "orbitron/Orbitron%5Bwght%5D.ttf" "audiowide/Audiowide-Regular.ttf" "oxanium/Oxanium%5Bwght%5D.ttf" "sharetechmono/ShareTechMono-Regular.ttf"; do
     n=$(basename "$u" | sed 's/%5B/[/;s/%5D/]/'); [[ -f "$FD/$n" ]] || curl -sfL "https://github.com/google/fonts/raw/main/ofl/$u" -o "$FD/$n"
 done
@@ -220,14 +222,14 @@ if (( OPT_STYLE )) && installed klassy; then
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.klassy
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Klassy
     # Klassy only picks up button settings reliably when loaded as a preset via klassy-settings,
-    # so build a "Kitty Neon" preset from the default preset of the installed Klassy version.
+    # so build a "Archipel" preset from the default preset of the installed Klassy version.
     K=(--file klassy/klassyrc)
     KP=$(ls /usr/lib/qt6/plugins/org.kde.kdecoration3.kcm/klassydecoration/presets/Klassy.klpw 2>/dev/null)
     if [[ -n "$KP" ]] && have klassy-settings; then
-        python3 - "$KP" "$DATA/KittyNeon.klpw" <<'EOF2'
+        python3 - "$KP" "$DATA/Archipel.klpw" <<'EOF2'
 import re, sys
 src = open(sys.argv[1]).read()
-src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Kitty Neon]", src, flags=re.M)
+src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Archipel]", src, flags=re.M)
 want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "88",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
         # thin window outline so title bars stand out: subtle accent shimmer (active), soft contrast (inactive)
@@ -249,8 +251,8 @@ for i, l in enumerate(lines):
 lines += [f"{k}={v}" for k, v in want.items() if k not in seen]
 open(sys.argv[2], "w").write("\n".join(lines).rstrip("\n") + "\n")
 EOF2
-        klassy-settings -i "$DATA/KittyNeon.klpw" >/dev/null 2>&1 && klassy-settings -w "Kitty Neon" >/dev/null 2>&1 \
-            || warn "Could not load the Klassy preset – select 'Kitty Neon' in System Settings → Window Decorations → Klassy."
+        klassy-settings -i "$DATA/Archipel.klpw" >/dev/null 2>&1 && klassy-settings -w "Archipel" >/dev/null 2>&1 \
+            || warn "Could not load the Klassy preset – select 'Archipel' in System Settings → Window Decorations → Klassy."
     else
         warn "Klassy preset tools not found – using Klassy defaults."
     fi
@@ -266,30 +268,30 @@ if (( OPT_STYLE )) && installed darkly; then
     kwriteconfig6 --file darklyrc --group Style --key TransparentDolphinView true
     kwriteconfig6 --file darklyrc --group Style --key MenuOpacity 80
     # Brave/Chromium (Qt theme): darker tab strip so the active tab stands out; follows the color scheme
-    install -m755 "$REPO/bin/kittyneon-brave-tabs" "$HOME/.local/bin/"
+    install -m755 "$REPO/bin/archipel-brave-tabs" "$HOME/.local/bin/"
     mkdir -p "$HOME/.config/systemd/user"
-    cp "$REPO/share/systemd/kittyneon-brave-tabs."{path,service} "$HOME/.config/systemd/user/"
-    systemctl --user daemon-reload && systemctl --user enable --now kittyneon-brave-tabs.path >/dev/null 2>&1
-    "$HOME/.local/bin/kittyneon-brave-tabs" || true
+    cp "$REPO/share/systemd/archipel-brave-tabs."{path,service} "$HOME/.config/systemd/user/"
+    systemctl --user daemon-reload && systemctl --user enable --now archipel-brave-tabs.path >/dev/null 2>&1
+    "$HOME/.local/bin/archipel-brave-tabs" || true
     ok "Darkly application style"
 fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
 if (( OPT_DESKTOP )); then
     # stop the audio visualizers while windows cover them (saves CPU)
-    mkdir -p "$HOME/.local/share/kwin/scripts"; rm -rf "$HOME/.local/share/kwin/scripts/kittyneon-vizpause"
-    cp -r "$REPO/share/kwin/kittyneon-vizpause" "$HOME/.local/share/kwin/scripts/"
-    kwriteconfig6 --file kwinrc --group Plugins --key kittyneon-vizpauseEnabled true
+    mkdir -p "$HOME/.local/share/kwin/scripts"; rm -rf "$HOME/.local/share/kwin/scripts/archipel-vizpause"
+    cp -r "$REPO/share/kwin/archipel-vizpause" "$HOME/.local/share/kwin/scripts/"
+    kwriteconfig6 --file kwinrc --group Plugins --key archipel-vizpauseEnabled true
 fi
 kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
 kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
 # Plasma style: rounded, blurred flyouts (same look with and without maximized windows)
-PS="$HOME/.local/share/plasma/desktoptheme/kittyneon"; rm -rf "$PS"; mkdir -p "$PS"
+PS="$HOME/.local/share/plasma/desktoptheme/archipel"; rm -rf "$PS"; mkdir -p "$PS"
 cp "$REPO/share/plasma-style/metadata.json" "$REPO/share/plasma-style/plasmarc" "$PS/"
 for sub in dialogs translucent/dialogs solid/dialogs opaque/dialogs; do
     mkdir -p "$PS/$sub"; cp "$REPO/share/plasma-style/dialogs/background.svgz" "$PS/$sub/"; done
 [[ -d /usr/share/plasma/desktoptheme/darkly/widgets ]] && cp -r /usr/share/plasma/desktoptheme/darkly/widgets "$PS/widgets"
 rm -rf "$HOME/.cache/plasma_theme_"*.kcache "$HOME/.cache/ksvg-elements"
-plasma-apply-desktoptheme kittyneon >/dev/null 2>&1 && ok "Plasma style (rounded, blurred flyouts)"
+plasma-apply-desktoptheme archipel >/dev/null 2>&1 && ok "Plasma style (rounded, blurred flyouts)"
 if (( OPT_ROUNDED )) && installed kwin-effect-rounded-corners-git; then
     kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
     # rounds every window, also apps that draw their own title bar (Brave, Steam …); same radius as Klassy, no outline lines
@@ -307,8 +309,8 @@ echo; say "Configuring apps"
 mkdir -p "$HOME/.config/kitty"
 if (( OPT_KITTY )); then
     cp "$REPO/config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"; ok "kitty.conf"
-elif [[ -f "$HOME/.config/kitty/kitty.conf" ]] && ! grep -q 'kittyneon-colors.conf' "$HOME/.config/kitty/kitty.conf"; then
-    printf '\n# Kitty Neon colors\ninclude kittyneon-colors.conf\n' >> "$HOME/.config/kitty/kitty.conf"; ok "Kitty color include"
+elif [[ -f "$HOME/.config/kitty/kitty.conf" ]] && ! grep -q 'archipel-colors.conf' "$HOME/.config/kitty/kitty.conf"; then
+    printf '\n# Archipel colors\ninclude archipel-colors.conf\n' >> "$HOME/.config/kitty/kitty.conf"; ok "Kitty color include"
 fi
 (( OPT_STARSHIP )) && { cp "$REPO/config/starship.toml" "$HOME/.config/starship.toml"; ok "starship.toml";
     (( OPT_FISH )) || TODO+=("Starship: add 'starship init fish | source' (fish) or 'eval \"\$(starship init bash)\"' (bash) to your shell config if it is not there yet."); }
@@ -333,15 +335,15 @@ discord_enable() {  # client dir name
     local d="$HOME/.config/$1"; mkdir -p "$d/themes" "$d/settings"
     local f="$d/settings/settings.json"
     if pgrep -u "$USER" -f "/$1" >/dev/null 2>&1 && [[ -f "$f" ]]; then
-        TODO+=("Discord ($1): open Settings → Themes and enable 'kittyneon.theme.css' (the client was running during install).")
+        TODO+=("Discord ($1): open Settings → Themes and enable 'archipel.theme.css' (the client was running during install).")
     else
         python3 - "$f" <<'EOF'
 import json, os, sys
 f = sys.argv[1]
 d = json.load(open(f)) if os.path.exists(f) else {}
 t = d.setdefault("enabledThemes", [])
-if "kittyneon.theme.css" not in t:
-    t.append("kittyneon.theme.css")
+if "archipel.theme.css" not in t:
+    t.append("archipel.theme.css")
 json.dump(d, open(f, "w"), indent=2)
 EOF
     fi
@@ -393,10 +395,10 @@ elif (( OPT_SPICE )); then
         sudo chmod a+wr "$SP" && sudo chmod -R a+wr "$SP/Apps" && ok "Made $SP writable for Spicetify"
     fi
     if [[ -n "$SP" && -w "$SP/Apps" ]]; then
-        mkdir -p "$HOME/.config/spicetify/Themes/KittyNeon"
-        spicetify config spotify_path "$SP" current_theme KittyNeon color_scheme Base inject_css 1 replace_colors 1 >/dev/null 2>&1
+        mkdir -p "$HOME/.config/spicetify/Themes/Archipel"
+        spicetify config spotify_path "$SP" current_theme Archipel color_scheme Base inject_css 1 replace_colors 1 >/dev/null 2>&1
         [[ -f "$HOME/.config/spotify/prefs" ]] && spicetify config prefs_path "$HOME/.config/spotify/prefs" >/dev/null 2>&1
-        "$HOME/.local/bin/kittyneon" apply >/dev/null 2>&1   # writes color.ini
+        "$HOME/.local/bin/archipel" apply >/dev/null 2>&1   # writes color.ini
         pkill -u "$USER" -x spotify
         if spicetify backup apply >/dev/null 2>&1 || spicetify apply >/dev/null 2>&1; then ok "Spicetify"
         else warn "Spicetify apply failed – run 'spicetify backup apply' by hand."; TODO+=("Spotify: run 'spicetify backup apply' once."); fi
@@ -435,8 +437,8 @@ EOF
         if (( OPT_MILLONLY )); then
             RM=""; for h in $OTHERS; do RM+=" $h/.local/share/Steam/ubuntu12_64/libXtst.so.6 $h/.local/share/Steam/steamrt64/libXtst.so.6"; done
             printf '[Trigger]\nOperation = Install\nOperation = Upgrade\nType = Package\nTarget = millennium\n\n[Action]\nDescription = Millennium: only for %s\nWhen = PostTransaction\nExec = /usr/bin/rm -f%s\n' "$USER" "$RM" \
-                | sudo tee /etc/pacman.d/hooks/zz-kitty-neon-millennium.hook >/dev/null
-            sudo rm -f $RM; echo "/etc/pacman.d/hooks/zz-kitty-neon-millennium.hook" >> "$STATE/system-files.txt"
+                | sudo tee /etc/pacman.d/hooks/zz-archipel-millennium.hook >/dev/null
+            sudo rm -f $RM; echo "/etc/pacman.d/hooks/zz-archipel-millennium.hook" >> "$STATE/system-files.txt"
             ok "Millennium limited to $USER"
         fi
     fi
@@ -458,9 +460,9 @@ fi
 # Lock + login screen follow the desktop wallpaper
 if (( OPT_SCREENS )); then
     mkdir -p "$HOME/.config/systemd/user"
-    cp "$REPO/share/systemd/kittyneon-screens."{path,service} "$HOME/.config/systemd/user/"
-    systemctl --user daemon-reload && systemctl --user enable --now kittyneon-screens.path >/dev/null 2>&1
-    LOGINDIR=/usr/local/share/kittyneon-login; LOGINIMG="$LOGINDIR/current.jpg"; GREETER=""
+    cp "$REPO/share/systemd/archipel-screens."{path,service} "$HOME/.config/systemd/user/"
+    systemctl --user daemon-reload && systemctl --user enable --now archipel-screens.path >/dev/null 2>&1
+    LOGINDIR=/usr/local/share/archipel-login; LOGINIMG="$LOGINDIR/current.jpg"; GREETER=""
     if getent passwd plasmalogin >/dev/null; then          # Plasma Login Manager
         GREETER=/etc/plasmalogin.conf
     elif installed sddm; then                              # SDDM: per-theme background override
@@ -487,13 +489,13 @@ if (( OPT_SCREENS )); then
     else
         warn "Login screen: no Plasma Login / SDDM theme found – only the lock screen follows the wallpaper"
     fi
-    "$HOME/.local/bin/kittyneon-screens" --force >/dev/null 2>&1 || true
+    "$HOME/.local/bin/archipel-screens" --force >/dev/null 2>&1 || true
 fi
 
 # Autostart
 mkdir -p "$HOME/.config/autostart"
 if (( OPT_AUTOSTART )); then
-    printf '[Desktop Entry]\nType=Application\nName=Kitty Neon Theme\nComment=Restores colors and wallpaper theme after login\nExec=sh -c '"'"'sleep 6; KITTYNEON_LOGIN=1 %s/.local/bin/kittyneon apply'"'"'\nX-KDE-autostart-phase=2\nNoDisplay=true\n' "$HOME" > "$HOME/.config/autostart/kittyneon.desktop"
+    printf '[Desktop Entry]\nType=Application\nName=Archipel Theme\nComment=Restores colors and wallpaper theme after login\nExec=sh -c '"'"'sleep 6; ARCHIPEL_LOGIN=1 %s/.local/bin/archipel apply'"'"'\nX-KDE-autostart-phase=2\nNoDisplay=true\n' "$HOME" > "$HOME/.config/autostart/archipel.desktop"
     ok "Re-apply after login"
 fi
 if (( OPT_ROUNDED || OPT_STYLE )); then
@@ -506,8 +508,8 @@ echo; say "Applying the theme"
 [[ -f "$DATA/state.json" ]] || python3 - "$WALLDIR" <<'EOF'
 import json, os, sys, glob
 walls = sorted(glob.glob(sys.argv[1] + "/neon-city-pink.jpg")) or sorted(glob.glob(sys.argv[1] + "/*.[jp][pn]g"))
-json.dump({"auto": True, "tint": True, "palette": "kittyneon", "wallpaper": walls[0] if walls else ""},
-          open(os.path.expanduser("~/.local/share/kittyneon/state.json"), "w"), indent=1)
+json.dump({"auto": True, "tint": True, "palette": "archipel", "wallpaper": walls[0] if walls else ""},
+          open(os.path.expanduser("~/.local/share/archipel/state.json"), "w"), indent=1)
 EOF
 if pgrep -u "$USER" -x plasmashell >/dev/null; then
     systemctl --user restart plasma-plasmashell.service 2>/dev/null || { kquitapp6 plasmashell; (plasmashell >/dev/null 2>&1 &); }
@@ -517,31 +519,31 @@ if pgrep -u "$USER" -x plasmashell >/dev/null; then
                  -e "s|@WANT_DESKTOP@|$([[ $OPT_DESKTOP == 1 ]] && echo true || echo false)|" "$REPO/share/layout.js")
         qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$JS" >/dev/null && ok "Panel and desktop layout"
     fi
-    "$HOME/.local/bin/kittyneon" apply >/dev/null 2>&1 && ok "Colors applied"
-    W=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local/share/kittyneon/state.json'))).get('wallpaper',''))")
-    [[ -n "$W" ]] && "$HOME/.local/bin/kittyneon" wallpaper "$W" >/dev/null 2>&1
-    if [[ "$WEATHER" == off ]]; then "$HOME/.local/bin/kittyneon" weather off >/dev/null 2>&1
+    "$HOME/.local/bin/archipel" apply >/dev/null 2>&1 && ok "Colors applied"
+    W=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local/share/archipel/state.json'))).get('wallpaper',''))")
+    [[ -n "$W" ]] && "$HOME/.local/bin/archipel" wallpaper "$W" >/dev/null 2>&1
+    if [[ "$WEATHER" == off ]]; then "$HOME/.local/bin/archipel" weather off >/dev/null 2>&1
     elif [[ "$WEATHER" == auto ]]; then
-        if [[ ! -f /etc/geoclue/conf.d/90-kittyneon.conf ]]; then
-            printf '# Kitty Neon: location for the weather line\n[wifi]\nenable=true\nurl=https://api.beacondb.net/v1/geolocate\nsubmit-data=false\n\n[where-am-i]\nallowed=true\nsystem=false\nusers=\n' \
-                | sudo tee /etc/geoclue/conf.d/90-kittyneon.conf >/dev/null && echo "/etc/geoclue/conf.d/90-kittyneon.conf" >> "$STATE/system-files.txt"
+        if [[ ! -f /etc/geoclue/conf.d/90-archipel.conf ]]; then
+            printf '# Archipel: location for the weather line\n[wifi]\nenable=true\nurl=https://api.beacondb.net/v1/geolocate\nsubmit-data=false\n\n[where-am-i]\nallowed=true\nsystem=false\nusers=\n' \
+                | sudo tee /etc/geoclue/conf.d/90-archipel.conf >/dev/null && echo "/etc/geoclue/conf.d/90-archipel.conf" >> "$STATE/system-files.txt"
             sudo systemctl restart geoclue 2>/dev/null
         fi
-        "$HOME/.local/bin/kittyneon" weather auto >/dev/null 2>&1 && ok "Weather location: automatic" \
-            || TODO+=("Weather: automatic location failed – set a city with: kittyneon weather <city>")
+        "$HOME/.local/bin/archipel" weather auto >/dev/null 2>&1 && ok "Weather location: automatic" \
+            || TODO+=("Weather: automatic location failed – set a city with: archipel weather <city>")
     else
-        "$HOME/.local/bin/kittyneon" weather "$WEATHER" >/dev/null 2>&1 && ok "Weather location: $WEATHER" \
-            || TODO+=("Weather: city '$WEATHER' not found – set it with: kittyneon weather <city>")
+        "$HOME/.local/bin/archipel" weather "$WEATHER" >/dev/null 2>&1 && ok "Weather location: $WEATHER" \
+            || TODO+=("Weather: city '$WEATHER' not found – set it with: archipel weather <city>")
     fi
 else
-    TODO+=("Log in to Plasma and run: ~/.local/bin/kittyneon apply")
+    TODO+=("Log in to Plasma and run: ~/.local/bin/archipel apply")
 fi
 
 # ---------------------------------------------------------------- finish
 printf '%s\n' "${NEWPKGS[@]}" >> "$STATE/packages-installed.txt"
 date -Is > "$STATE/installed"
 echo; say "Done!"
-echo "  Wallpaper switcher: ${c_acc}Meta+Space${c_off}  ·  CLI: kittyneon wallpaper|auto|tint|apply"
+echo "  Wallpaper switcher: ${c_acc}Meta+Space${c_off}  ·  CLI: archipel wallpaper|auto|tint|apply"
 TODO+=("Brave (optional): Settings → Appearance → Theme 'QT' and Mode 'Device' – then Brave and web apps follow the theme and light/dark mode.")
 TODO+=("Log out and back in once so every app picks up the new style and icons.")
 echo; say "Things you still have to do yourself:"
