@@ -299,10 +299,11 @@ src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Archipel]", src, flags=re.M)
 want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "88",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
-        # thin window outline so title bars stand out: subtle accent shimmer (active), soft contrast (inactive)
+        # window outline like the panel islands: accent (active), contrast (inactive), 2 px
         "WindowOutlineStyleActive": "WindowOutlineAccentWithContrast", "WindowOutlineStyleInactive": "WindowOutlineContrast",
-        "WindowOutlineAccentWithContrastOpacityActive": "40", "WindowOutlineContrastOpacityInactive": "15",
-        "WindowOutlineThickness": "1", "DrawTitleBarSeparator": "true"}
+        "WindowOutlineAccentWithContrastOpacityActive": "100", "WindowOutlineContrastOpacityInactive": "45",
+        "ShadowStrengthInactive": "200",
+        "WindowOutlineThickness": "2", "DrawTitleBarSeparator": "true"}
 for a in ("Active", "Inactive"):
     for k in ("ShowOutlineOnHover", "ShowOutlineOnPress", "ShowCloseOutlineOnHover", "ShowCloseOutlineOnPress",
               "ShowOutlineNormally", "ShowCloseOutlineNormally"):
@@ -330,10 +331,10 @@ EOF2
 fi
 if (( OPT_STYLE )) && installed darkly; then
     kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Darkly
-    # translucent + blurred everywhere (Dolphin: file view too, so the window looks uniform)
-    for k in MenuBarOpacity ToolBarOpacity TabBarOpacity DolphinSidebarOpacity DolphinViewOpacity; do kwriteconfig6 --file darklyrc --group Style --key $k 70; done
+    # translucent + blurred everywhere, opaque enough that stacked windows stay apart (Dolphin: file view too, so the window looks uniform)
+    for k in MenuBarOpacity ToolBarOpacity TabBarOpacity DolphinSidebarOpacity DolphinViewOpacity; do kwriteconfig6 --file darklyrc --group Style --key $k 82; done
     kwriteconfig6 --file darklyrc --group Style --key TransparentDolphinView true
-    kwriteconfig6 --file darklyrc --group Style --key MenuOpacity 80
+    kwriteconfig6 --file darklyrc --group Style --key MenuOpacity 90
     # Brave/Chromium (Qt theme): darker tab strip so the active tab stands out; follows the color scheme
     install -m755 "$REPO/bin/archipel-brave-tabs" "$HOME/.local/bin/"
     mkdir -p "$HOME/.config/systemd/user"
@@ -779,6 +780,8 @@ if (( ! QUICK )); then
     TODO+=("Brave: Settings → Appearance → Theme 'QT', Mode 'Device'.")
     TODO+=("Log out and back in once.")
 fi
+# Klassy reads its preset only on a reconfigure after everything else is written
+qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1
 printf '\n  %s✓ %s%s in %d s  ·  wallpapers: %sMeta+Space%s  ·  undo: ./uninstall.sh\n' "$c_ok" "$( (( QUICK )) && echo Updated || echo Installed )" "$c_off" "$SECONDS" "$c_acc" "$c_off"
 if (( ${#TODO[@]} )); then
     printf '\n  %sLeft to do%s\n' "$c_b" "$c_off"

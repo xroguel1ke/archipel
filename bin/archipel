@@ -223,8 +223,9 @@ def build_palette(h1, h2, hb, mode, tint=True, style=None):
         hb2 = (hb2 + rg.uniform(-st["rnd"][1], st["rnd"][1])) % 1
     acc, acc2 = fromhls(ha, st["l"][m], st["s"][m]), fromhls(hb2, st["l2"][m], st["s"][m])
     if mode == "dark":
-        L = dict(bg0=(0.065, 0.30), bg1=(0.13, 0.22), bg2=(0.165, 0.20), bg3=(0.22, 0.18), view=(0.115, 0.22),
-                 fg=(0.94, 0.55), fgSoft=(0.86, 0.30), fgDim=(0.61, 0.14), border=(0.27, 0.20))
+        # bg0 = panel islands; windows a clear step above them so stacked windows and popups separate
+        L = dict(bg0=(0.065, 0.30), bg1=(0.155, 0.20), bg2=(0.195, 0.18), bg3=(0.255, 0.16), view=(0.14, 0.20),
+                 fg=(0.94, 0.55), fgSoft=(0.87, 0.30), fgDim=(0.68, 0.14), border=(0.33, 0.18))
         tl, soft = 0.58, 0.14
         hs, sat = (ha, st["tint"]) if tint else (0.62, 0.06)        # neutral: cool dark grey
     else:
