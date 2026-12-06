@@ -373,6 +373,7 @@ fi
 if (( OPT_LAUNCHER )) && have walker && have elephant; then
     WC="$HOME/.config/walker"; EC="$HOME/.config/elephant"
     mkdir -p "$WC/themes/archipel" "$EC" "$HOME/.local/share/applications" "$HOME/.config/systemd/user"
+    cp "$REPO/share/walker/layout.xml" "$WC/themes/archipel/"   # bottom center above the panel, like the switcher
     MARK="# written by archipel – remove this line to keep your own changes"
     if [[ ! -f "$WC/config.toml" ]] || grep -qxF "$MARK" "$WC/config.toml"; then
         if [[ "${LANG:-}" == de* ]]; then

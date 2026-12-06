@@ -113,4 +113,4 @@ Klassy, Darkly, Panel Colorizer, Remember Window Positions (rxappdev, GPL-3.0), 
 Discord theme (refact0r), Millennium, Adwaita for Steam (tkashkin), Fluent-kde dialog frame
 (vinceliuice, GPL-3.0), Open-Meteo, GeoClue/BeaconDB, Google Fonts. Third-party parts are downloaded
 from their upstream sources during installation, except the modified dialog frame in
-`share/plasma-style`.
+`share/plasma-style` and the modified Walker layout in `share/walker` (both GPL-3.0).
