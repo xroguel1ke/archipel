@@ -621,33 +621,94 @@ def spotify_colors(p):
         "card": p["bg2"], "shadow": "#000000", "selected-row": p["fg"], "button": p["accent"],
         "button-active": p["accent"], "button-disabled": p["border"], "tab-active": p["bg3"],
         "notification": p["accent2"], "notification-error": p["red"], "misc": p["fgDim"],
+        # switch for the light-mode rules in user.css (a "color", so `spicetify apply` keeps it)
+        "archipel-light": "#ffffff" if p.get("mode") == "light" else "#000000",
     }
+
+# Spotify is designed dark. In light mode a few things need help (user.css, active only while
+# --spice-archipel-light is white): header gradients darken the page color with 60 % black, and the
+# song's Canvas video in the right panel stays dark, so the text on it has to stay light.
+SPOTIFY_BASE_CSS = "/* Archipel */\n.main-nowPlayingBar-container { border-top: 1px solid var(--spice-button); }\n"
+SPOTIFY_LIGHT_CSS = """aside:has(video) { --text-base: #fff; --text-subdued: #ffffffb3; --spice-text: #fff; --spice-subtext: #ffffffb3; color: #fff; }
+[data-testid="home-ad-card"] > div { background-color: var(--spice-card) !important; }
+[data-testid="lyrics-npv-section"] { --text-base: #fff; --text-subdued: #ffffffb3; --spice-text: #fff; --spice-subtext: #ffffffb3; color: #fff; }
+"""
+# finds those header gradients in Spotify's own stylesheets (class names change with every Spotify version)
+SPOTIFY_SCAN_JS = r"""(function(){var out=[],seen={},re=/#0009\b|#00000099|rgba\(0, 0, 0, 0\.6\)/g;
+ for(const sh of document.styleSheets){let rules;try{rules=sh.cssRules}catch(e){continue}
+  (function walk(rs){for(const r of rs){if(r.cssRules&&!r.selectorText){walk(r.cssRules);continue;}
+   var bi=r.style&&r.style.getPropertyValue("background-image");if(!bi||!r.selectorText||seen[r.selectorText])continue;
+   re.lastIndex=0;if(re.test(bi)&&bi.indexOf("var(--background-base)")>=0){seen[r.selectorText]=1;re.lastIndex=0;
+    out.push(r.selectorText+" { background-image: "+bi.replace(re,"rgba(255, 255, 255, 0.55)")+" !important; }");}}})(rules);}
+ return JSON.stringify({ua:navigator.userAgent,css:out.join("\n")});})()"""
+
+def spotify_cdp(js):
+    """Run js in Spotify's UI (debug port). Returns the list of results, or None without the port."""
+    import urllib.request
+    try:
+        targets = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=1))
+        from websockets.sync.client import connect
+        res = []
+        for t in targets:
+            if t.get("type") == "page" and "xpui" in t.get("url", ""):
+                with connect(t["webSocketDebuggerUrl"], open_timeout=2, max_size=20_000_000) as ws:
+                    ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True}}))
+                    r = json.loads(ws.recv(timeout=3))
+                res.append(r.get("result", {}).get("result", {}).get("value"))
+        return res or None
+    except Exception:
+        return None
+
+def spotify_user_css(d):
+    """user.css with the light-mode block; the header gradient rules are re-scanned when Spotify changed."""
+    cache = f"{d}/light-gradients.json"
+    try:
+        cached = json.load(open(cache))
+    except Exception:
+        cached = {}
+    ua = (spotify_cdp("navigator.userAgent") or [None])[0]
+    if ua and ua != cached.get("ua"):
+        r = spotify_cdp(SPOTIFY_SCAN_JS)
+        try:
+            cached = json.loads(r[0])
+            json.dump(cached, open(cache, "w"))
+        except Exception:
+            pass
+    light = SPOTIFY_LIGHT_CSS + cached.get("css", "")
+    ind = "\n".join("  " + l for l in light.strip().split("\n"))
+    return SPOTIFY_BASE_CSS + "\n@container style(--spice-archipel-light: #ffffff) {\n" + ind + "\n}\n"
 
 def t_spotify(p):
     d = f"{HOME}/.config/spicetify/Themes/Archipel"
     if not os.path.isdir(f"{HOME}/.config/spicetify"):
         return
     os.makedirs(d, exist_ok=True)
-    # Spotify is designed dark only (titles over darkened artwork) -> dark variant of the same palette
-    p = dark_variant(p)
+    # light wallpapers: light Spotify (with the fixes in user.css); dark ones as before
+    if p.get("mode") != "light":
+        p = dark_variant(p)
     cols = spotify_colors(p)
     # 1) Spicetify-Theme (für spätere 'spicetify apply' nach Spotify-Updates)
     open(f"{d}/color.ini", "w").write("[Base]\n" + "".join(f"{k:<19}= {v.lstrip('#')}\n" for k, v in cols.items()))
-    if not os.path.exists(f"{d}/user.css"):
-        open(f"{d}/user.css", "w").write(
-            "/* Archipel */\n.main-nowPlayingBar-container { border-top: 1px solid var(--spice-button); }\n")
+    ucss = spotify_user_css(d)
+    if not os.path.exists(f"{d}/user.css") or open(f"{d}/user.css").read() != ucss:
+        open(f"{d}/user.css", "w").write(ucss)
     # 2) Spotifys Farbdatei direkt schreiben (gilt beim nächsten Start) – gleiches Format wie Spicetify
     css = ":root {\n" + "".join(f"    --spice-{k}: {v};\n" for k, v in cols.items()) + "\n"
     css += "".join(f"    --spice-rgb-{k}: {rgbstr(v)};\n" for k, v in cols.items()) + "\n}\n"
     xpui = spotify_xpui()
+    force_reload = False
     if os.path.isdir(xpui) and os.access(xpui, os.W_OK):
         open(f"{xpui}/colors.css", "w").write(css)
+        uf = f"{xpui}/user.css"
+        if os.path.exists(uf) and open(uf).read() != ucss:
+            open(uf, "w").write(ucss)
+            force_reload = True         # new rules: reload Spotify's UI once below
     # 3) sofort in die laufende Oberfläche setzen (ohne Neuladen) – nur mit aktiviertem Debug-Port
     # light <-> dark: Spotify bakes some colors (side panels, headers) at load time -> reload the UI once
     mf = f"{DATA}/generated/spotify-mode"
     last = open(mf).read().strip() if os.path.exists(mf) else ""
     mode = p.get("mode", "dark")
-    reload = bool(last) and last != mode
+    reload = force_reload or (bool(last) and last != mode)
     if spotify_live_vars(cols, reload=reload):
         open(mf, "w").write(mode)
     else:

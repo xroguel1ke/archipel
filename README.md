@@ -64,6 +64,9 @@ archipel doctor                   # check what is active, missing or changed
 
 ## Good to know
 
+- **Spotify** follows light and dark: with a light wallpaper it turns light. Text over a song's
+  Canvas video and over cover-colored cards stays light; header rules are re-detected after Spotify
+  updates (needs the debug port).
 - **Live or on restart:** everything changes instantly except Steam, which picks up new colors when
   it starts. Without the debug port, Spotify restarts itself the next time playback is paused.
 - **Light/dark switched in KDE:** a KDE global theme resets colors, styles and decoration. Archipel
