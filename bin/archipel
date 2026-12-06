@@ -336,6 +336,18 @@ def ensure_contrast(p):
             p[k] = readable(p[k], [p["bg1"], p["view"]], 4.5)
     return p
 
+def fill(p, a, bg="bg1"):
+    """Accent wash on a surface as an opaque color: accent mixed into bg at amount a. In dark mode,
+    orange/yellow washes turn khaki/olive, so they are turned towards red and kept saturated."""
+    A, B = hx(p["accent"]), hx(p[bg])
+    h, l, s = colorsys.rgb_to_hls(*[b + (x - b) * a for x, b in zip(A, B)])
+    deg = h * 360
+    if p.get("mode") != "light" and 15 < deg < 75:
+        w = max(0.0, min(1.0, min(deg - 15, 75 - deg) / 20))
+        h = (deg - 0.7 * w * (deg - 22)) / 360
+        s = min(1.0, s * (1 + 0.35 * w))
+    return fromhls(h, l, s)
+
 def on(c):
     """Lesbare Textfarbe auf Farbe c: whichever of near-black / white has more contrast."""
     return max(("#0b0a14", "#ffffff"), key=lambda t: wcag(t, c))
@@ -543,7 +555,7 @@ scrollbar {{ opacity: 0; }}
 .search-container {{ border-radius: 18px; }}
 .input {{
   caret-color: {acc};
-  background: {rgba(acc, 0.14)};
+  background: {fill(p, 0.14)};
   border: 1px solid {rgba(acc, 0.7)};
   border-radius: 18px;
   padding: 10px 16px;
@@ -555,13 +567,13 @@ scrollbar {{ opacity: 0; }}
 .item-box {{ border-radius: 14px; padding: 8px 12px; border: 1px solid transparent; }}
 child:hover .item-box {{ background: {rgba(fg, 0.06)}; }}
 child:selected .item-box, row:selected .item-box {{
-  background: {rgba(acc, 0.24)};
+  background: {fill(p, 0.24)};
   border: 1px solid {rgba(acc, 0.9)};
 }}
 .item-text {{ font-weight: 600; }}
 .item-subtext {{ font-size: 12px; color: {p['fgDim']}; }}
 .providerlist .item-subtext {{ font-size: unset; }}
-.item-quick-activation {{ background: {rgba(acc, 0.2)}; border-radius: 6px; padding: 6px 9px; }}
+.item-quick-activation {{ background: {fill(p, 0.2)}; border-radius: 6px; padding: 6px 9px; }}
 .item-image-text {{ font-size: 28px; }}
 .preview {{ border: 1px solid {rgba(fg, 0.1)}; border-radius: 14px; padding: 10px; color: {fg}; background: {p['view']}; }}
 .preview .large-icons {{ -gtk-icon-size: 64px; }}
