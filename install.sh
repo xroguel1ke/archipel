@@ -392,6 +392,7 @@ theme = "archipel"
 close_when_open = true     # the same shortcut closes it again
 click_to_close = true      # so does a click outside
 hide_quick_activation = true
+ext_background_effect_blur = true   # KWin blurs behind the window, like the popups (translucent background)
 selection_wrap = true
 
 [providers]

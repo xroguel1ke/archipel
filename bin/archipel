@@ -223,7 +223,12 @@ def build_palette(h1, h2, hb, mode, tint=True, style=None):
         rg = _r.Random(f"{sname}:{h1:.3f}:{h2:.3f}:{hb:.3f}")
         ha = (ha + rg.uniform(-st["rnd"][0], st["rnd"][0])) % 1
         hb2 = (hb2 + rg.uniform(-st["rnd"][1], st["rnd"][1])) % 1
-    acc, acc2 = fromhls(ha, st["l"][m], st["s"][m]), fromhls(hb2, st["l2"][m], st["s"][m])
+    hacc = ha
+    if mode == "dark" and 25 < ha * 360 < 60:
+        # amber/yellow accents: every translucent wash of them over a dark surface (hover, selection,
+        # Plasma highlights) mixes to khaki/olive – turned towards orange those washes stay warm
+        hacc = (ha * 360 - 0.6 * (ha * 360 - 25) * max(0.0, min(1.0, (60 - ha * 360) / 15))) / 360
+    acc, acc2 = fromhls(hacc, st["l"][m], st["s"][m]), fromhls(hb2, st["l2"][m], st["s"][m])
     if mode == "dark":
         # bg0 = panel islands; windows a clear step above them so stacked windows and popups separate
         L = dict(bg0=(0.065, 0.30), bg1=(0.155, 0.20), bg2=(0.195, 0.18), bg3=(0.255, 0.16), view=(0.14, 0.20),
@@ -546,7 +551,8 @@ scrollbar {{ opacity: 0; }}
 
 .box-wrapper {{
   box-shadow: 0 18px 40px rgba(0,0,0,0.45);
-  background: {p['bg1']};
+  background: {rgba(p['view'], 0.82)};   /* like Dolphin's file view (DolphinViewOpacity 82) and the popups */
+  backdrop-filter: blur(20px);
   padding: 16px;
   border-radius: 22px;
   border: 1.5px solid {rgba(acc, 0.75)};   /* same rim as popups and the window outline */
@@ -575,7 +581,7 @@ child:selected .item-box, row:selected .item-box {{
 .providerlist .item-subtext {{ font-size: unset; }}
 .item-quick-activation {{ background: {fill(p, 0.2)}; border-radius: 6px; padding: 6px 9px; }}
 .item-image-text {{ font-size: 28px; }}
-.preview {{ border: 1px solid {rgba(fg, 0.1)}; border-radius: 14px; padding: 10px; color: {fg}; background: {p['view']}; }}
+.preview {{ border: 1px solid {rgba(fg, 0.1)}; border-radius: 14px; padding: 10px; color: {fg}; background: {rgba(fg, 0.03)}; }}
 .preview .large-icons {{ -gtk-icon-size: 64px; }}
 .calc .item-text {{ font-size: 24px; }}
 .keybinds {{ padding-top: 10px; border-top: 1px solid {rgba(fg, 0.08)}; font-size: 12px; color: {p['fgDim']}; }}

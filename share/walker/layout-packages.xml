@@ -19,7 +19,7 @@
         <property name="orientation">horizontal</property>
         <property name="valign">end</property>
         <property name="halign">center</property>
-        <property name="margin-bottom">51</property>
+        <property name="margin-bottom">61</property>
         <property name="width-request">1080</property>
         <property name="height-request">570</property>
         <child>
