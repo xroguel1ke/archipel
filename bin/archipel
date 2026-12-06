@@ -350,11 +350,6 @@ def t_kde(p):
     _ina = {"BackgroundNormal": rgbstr(light(p["bg2"], -0.0125 if p.get("mode") != "light" else 0.0125)), "BackgroundAlternate": rgbstr(p["bg1"])}
     for k, v in _ina.items():
         run("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "Colors:Header", "--group", "Inactive", "--key", k, v)
-    if not PREVIEW:
-        # second global palette notification, right away as before: Qt apps that read the colors too
-        # early on the first one (Brave in Qt mode) re-read them. Skipped for previews: it costs
-        # plasmashell another re-color pass, which made the switcher stutter while browsing.
-        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0")
     # Das Desktop-Portal (Hell/Dunkel für Brave & Co.) liest beim ersten Signal teils noch alte Farben.
     # Kurz warten und eine zweite Änderung melden, damit es mit den fertigen Farben neu rechnet.
     if PREVIEW:
@@ -367,6 +362,12 @@ def t_kde(p):
             if os.path.exists(f):
                 os.remove(f)
         gtk_reload(t0)
+        # second global palette notification, once everything has settled: Brave in Qt mode decides
+        # light/dark for web pages (prefers-color-scheme) from the colors it reads on the first one,
+        # which are still the old ones -> without this it stays one switch behind (YouTube light in
+        # dark mode). Sent right away it came too early as well. Skipped for previews: it costs
+        # plasmashell another re-color pass, which made the switcher stutter while browsing.
+        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0")
     # the waits above only matter for the portal/GTK -> let the other targets run meanwhile
     th = threading.Thread(target=tail)
     th.start()
