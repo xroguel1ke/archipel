@@ -528,8 +528,10 @@ child:selected .item-box, row:selected .item-box {{
 :not(.calc).current {{ font-style: italic; }}
 .preview-content.archlinuxpkgs {{ font-family: monospace; }}
 """
-    if not os.path.exists(WALKER_THEME) or open(WALKER_THEME).read() != css:
-        open(WALKER_THEME, "w").write(css)
+    # the package search has its own theme (= its own window, see share/walker), same colors
+    for t in (WALKER_THEME, WALKER_THEME.replace("/archipel/", "/archipel-packages/")):
+        if os.path.isdir(os.path.dirname(t)) and (not os.path.exists(t) or open(t).read() != css):
+            open(t, "w").write(css)
 
 BOOT_STAGE = f"{DATA}/boot"
 BOOT_HELPER = "/usr/local/bin/archipel-boot-sync"

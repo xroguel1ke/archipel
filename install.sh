@@ -372,8 +372,11 @@ fi
 # ---- launcher (Walker): Meta+Alt+Space apps, Ctrl+Meta+Alt+Space Arch/AUR packages
 if (( OPT_LAUNCHER )) && have walker && have elephant; then
     WC="$HOME/.config/walker"; EC="$HOME/.config/elephant"
-    mkdir -p "$WC/themes/archipel" "$EC" "$HOME/.local/share/applications" "$HOME/.config/systemd/user"
-    cp "$REPO/share/walker/layout.xml" "$WC/themes/archipel/"   # bottom center above the panel, like the switcher
+    mkdir -p "$WC/themes/archipel" "$WC/themes/archipel-packages" "$EC" "$HOME/.local/share/applications" "$HOME/.config/systemd/user"
+    # bottom center above the panel; the package search gets its own theme and with it its own window
+    # (sharing one window, it showed the app list for a moment before the packages)
+    cp "$REPO/share/walker/layout.xml" "$WC/themes/archipel/"
+    cp "$REPO/share/walker/layout-packages.xml" "$WC/themes/archipel-packages/layout.xml"
     MARK="# written by archipel – remove this line to keep your own changes"
     if [[ ! -f "$WC/config.toml" ]] || grep -qxF "$MARK" "$WC/config.toml"; then
         if [[ "${LANG:-}" == de* ]]; then
@@ -419,9 +422,9 @@ EOF
     systemctl --user enable --now elephant.service archipel-walker.service >/dev/null 2>&1 || true
     systemctl --user restart elephant.service archipel-walker.service >/dev/null 2>&1 || true
     # global shortcuts: hidden .desktop entries, registered with KDE's shortcut daemon
-    printf '[Desktop Entry]\nType=Application\nName=Archipel Launcher\nExec=walker\nIcon=search\nNoDisplay=true\nX-KDE-Shortcuts=Meta+Alt+Space\n' \
+    printf '[Desktop Entry]\nType=Application\nName=Archipel Launcher\nExec=walker -t archipel\nIcon=search\nNoDisplay=true\nX-KDE-Shortcuts=Meta+Alt+Space\n' \
         > "$HOME/.local/share/applications/archipel-launcher.desktop"
-    printf '[Desktop Entry]\nType=Application\nName=Archipel Packages\nExec=walker -m archlinuxpkgs\nIcon=package-x-generic\nNoDisplay=true\nX-KDE-Shortcuts=Ctrl+Meta+Alt+Space\n' \
+    printf '[Desktop Entry]\nType=Application\nName=Archipel Packages\nExec=walker -t archipel-packages -m archlinuxpkgs\nIcon=package-x-generic\nNoDisplay=true\nX-KDE-Shortcuts=Ctrl+Meta+Alt+Space\n' \
         > "$HOME/.local/share/applications/archipel-packages.desktop"
     kbuildsycoca6 >/dev/null 2>&1 || true
     reg_shortcut() {  # desktop-file name, label, Qt key code

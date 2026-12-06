@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Walker's default layout (abenz1267/walker v2.17.2, GPL-3.0), changed by Archipel: opens at the
-     bottom center above the panel, like the wallpaper switcher (valign end, margin-bottom 62) -->
+     bottom center above the panel, like the wallpaper switcher (valign end, margin-bottom 51: same gap above the panel as the start menu) -->
 <interface>
   <requires lib="gtk" version="4.0"></requires>
   <object class="GtkWindow" id="Window">
@@ -18,7 +18,7 @@
         <property name="orientation">horizontal</property>
         <property name="valign">end</property>
         <property name="halign">center</property>
-        <property name="margin-bottom">62</property>
+        <property name="margin-bottom">51</property>
         <property name="width-request">600</property>
         <property name="height-request">570</property>
         <child>
