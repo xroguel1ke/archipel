@@ -29,25 +29,21 @@ cd ~/Projects/archipel
 ./install.sh
 ```
 
-All questions come first, then it runs on its own (a few minutes; AUR packages are built).
-Every part is optional – just press Enter for the recommended answer:
+A handful of questions come first, then it runs on its own (a few minutes; AUR packages are
+built). Press Enter for the recommended answer:
 
-| Question | Recommended |
+| Question | What it covers |
 |---|---|
-| Island panel (replaces your panels, pinned apps are kept) | yes |
-| Desktop widgets: system info, clock with date + weather, audio visualizers | yes |
-| Copy the 66 wallpapers to `~/Pictures/Wallpapers` | yes |
-| Klassy window decoration + Darkly application style | yes |
-| Reversal icons with matching folder colors | yes |
-| Rounded window corners (KWin effect) | yes |
-| kitty config, Starship prompt, fastfetch, fish shell setup | yes |
-| fish as default shell, kitty as default terminal | yes |
-| Discord theme / install Equibop | yes / your choice |
-| Spotify (installed if missing) themed via Spicetify, debug port for live switching | yes / yes (see *Security notes*) |
-| Steam via Millennium (+ keep it only for your user on shared PCs) | yes |
-| Claude Code `dark-ansi` theme (only asked if Claude Code is installed) | yes |
-| Weather location: `auto`, a city name or `off` | a city if you prefer privacy |
-| Re-apply the theme after every login | yes |
+| **Desktop** | Island panel (replaces your panels, pinned apps are kept), desktop widgets, lock and login screen follow the wallpaper |
+| **Look** | Klassy window decoration, Darkly application style, Reversal icons with matching folder colors, rounded window corners |
+| **Terminal** | kitty, fish, Starship, fastfetch; kitty and fish become your defaults; Claude Code follows the terminal colors |
+| **Apps** | Themes the apps it finds: Discord (Vesktop/Equibop/Vencord), Spotify (Spicetify), Steam (Millennium, kept to your user on shared PCs) |
+| **Spotify** | Debug port for live color changes (see *Security notes*) |
+| **Weather** | `auto`, a city name (if you prefer privacy) or `off` |
+
+The 66 wallpapers are always copied to `~/Pictures/Wallpapers`, and the theme is re-applied after
+every login. `./install.sh --defaults` skips the questions, `--equibop` also installs the Equibop
+Discord client.
 
 Before changing anything, the installer backs up every file it touches
 (`~/.local/share/archipel-kde/backup.tar`). Running it again later is safe – the first,
@@ -59,7 +55,7 @@ At the end the installer prints a short list of what's left to do by hand:
 
 1. **Log out and back in once.**
 2. **Brave** (optional): Settings → Appearance → Theme **QT**, Mode **Device**.
-3. **Equibop**: log in once.
+3. **Equibop** (if installed with `--equibop`): log in once.
 4. **Steam**: restart it once so Millennium loads the theme.
 
 Then press **Meta+Space** and pick a wallpaper.
@@ -69,6 +65,10 @@ Then press **Meta+Space** and pick a wallpaper.
 ```bash
 cd ~/Projects/archipel && git pull && ./install.sh
 ```
+
+The installer notices the existing install and offers a quick **Update** with your previous
+choices: no questions, no sudo, and your panel layout stays as it is (about 20 seconds).
+Choose **Change** there to answer the questions again.
 
 ## Uninstall
 
@@ -97,7 +97,7 @@ if you want, the packages it installed. Log out and back in afterwards.
 | kitty config + live colors | yes | light mode uses swapped greys so "white" text stays readable |
 | Starship + fastfetch configs | yes | palette/logo follow the theme |
 | fish shell setup (zoxide, fzf, bat, autosuggestions) | yes | syntax + fzf colors follow the theme live; optional: fish as default shell, kitty as default terminal |
-| Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | optional Equibop install (repo package where available, e.g. CachyOS), autostart optional |
+| Discord (Vesktop/Equibop/Vencord) Midnight theme | yes | Equibop install with `--equibop` (repo package where available, e.g. CachyOS) |
 | Spotify via Spicetify | yes | installs `spotify-launcher` if Spotify is missing; live switching uses Spotify's debug port (on by default, see below) |
 | Steam via Millennium + Adwaita for Steam | yes | beta software; hooks into the Steam client |
 | Claude Code `dark-ansi` theme | yes | follows the terminal colors |
