@@ -6,6 +6,13 @@ A wallpaper-driven theme for KDE Plasma 6 on Arch/CachyOS. Pick a wallpaper and 
 follows, light and dark: KDE colors, an island panel, icons, kitty, fish, Starship, fastfetch,
 Discord, Spotify and Steam.
 
+<p align="center"><img src="share/screenshots/demo.gif" alt="Switching wallpapers recolors the whole desktop"></p>
+
+| Light | Dark |
+|---|---|
+| ![Light desktop](share/screenshots/01-light.jpg) | ![Dark desktop](share/screenshots/02-dark.jpg) |
+| ![Wallpaper switcher (Meta+Space)](share/screenshots/03-switcher.jpg) | ![kitty with fastfetch](share/screenshots/04-terminal.jpg) |
+
 ## Install
 
 You need an Arch-based distro with KDE Plasma 6 (Wayland) and an AUR helper (`paru` or `yay`).
