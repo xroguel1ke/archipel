@@ -278,6 +278,9 @@ PlasmoidItem {
         onVisibleChanged: {
             if (visible) {
                 root.openedAt = Date.now();
+                // always open on the current wallpaper (an earlier browse left "moved" set)
+                view.moved = false;
+                view.syncToCurrent();
                 focusKick.count = 0;
                 focusKick.start();
             } else {
