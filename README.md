@@ -53,7 +53,8 @@ packages it installed.
 ## Using it
 
 Meta+Space opens the switcher: scroll or ← → to browse with a live preview, type to search, Enter
-or a click applies. The chips below switch the color style, surface tint and the day/night
+or a click on a card applies. Esc, Meta+Space or a click outside close it and undo everything
+changed while it was open. The chips below switch the color style, surface tint and the day/night
 automatic; the gear holds the desktop widgets and the weather location.
 
 ```bash

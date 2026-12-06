@@ -122,12 +122,13 @@ PlasmoidItem {
                     root.st = d;
                     if (!styleTimer.running) root.pendingStyle = -1;
                     // a preview left over from before (plasmashell restarted while the switcher was open): undo it
-                    if (!root.open && d.previewPending) runner.connectSource(root.cli + " revert");
+                    if (!root.open && d.previewPending && !root.closing) runner.connectSource(root.cli + " session cancel");
                 } catch (e) { console.warn(e); }
-            } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert")) {
+            } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert") || source.endsWith(" session begin")) {
                 // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern
                 if (root.open) { dlg.requestActivate(); full.forceActiveFocus(); }
             } else {
+                if (source.endsWith(" session cancel") || source.indexOf(" session commit") >= 0) root.closing = false;
                 root.busy = false;
                 root.refresh();
             }
@@ -139,10 +140,12 @@ PlasmoidItem {
     onOpenChanged: {
         if (open) {
             filter = ""; previewed = false; committed = false; previewPath = "";
+            runner.connectSource(cli + " session begin");
             refresh();
         } else {
-            previewTimer.stop(); colorPreviewTimer.stop();
-            if (previewed && !committed) runner.connectSource(cli + " revert");
+            previewTimer.stop(); colorPreviewTimer.stop(); styleTimer.stop(); deactivateTimer.stop();
+            // Enter commits; Esc, Meta+Space and a click outside undo everything changed while open
+            if (!committed) { closing = true; exec(cli + " session cancel"); }
             previewed = false;
         }
     }
@@ -175,12 +178,17 @@ PlasmoidItem {
         previewTimer.stop();
         colorPreviewTimer.stop();
         committed = true;
-        exec(cli + " wallpaper " + q(path));
+        closing = true;
+        // a style picked with ↑ ↓ that is still waiting is applied too
+        const it = styleTimer.running ? (st.styles || [])[pendingStyle] : null;
+        styleTimer.stop();
+        exec(cli + " wallpaper " + q(path) + (it ? " && " + cli + " style " + it.id : "") + " && " + cli + " session commit");
         open = false;
     }
 
     // close when the user clicks somewhere else (another window or the desktop becomes active)
     property double openedAt: 0
+    property bool closing: false
     TaskManager.TasksModel {
         id: tasksModel
         onActiveTaskChanged: {
@@ -192,7 +200,7 @@ PlasmoidItem {
         id: deactivateTimer
         interval: 250
         onTriggered: {
-            if (cityField.activeFocus || hover.hovered) return;
+            if (dlg.active || !root.open) return;
             root.open = false;
         }
     }
@@ -249,7 +257,11 @@ PlasmoidItem {
         Layout.minimumWidth: Kirigami.Units.iconSizes.small
         Layout.maximumWidth: Layout.minimumWidth
         hoverEnabled: true
-        onClicked: root.open = !root.open
+        onClicked: {
+            // a click on the icon while open first deactivates the switcher (closes it): don't reopen
+            if (!root.open && Date.now() - root.closedAt < 400) return;
+            root.open = !root.open;
+        }
         Kirigami.Icon {
             anchors.centerIn: parent
             // the colorizer's margins (widget + tray) still leave a wider gap than between the tray
@@ -272,6 +284,8 @@ PlasmoidItem {
         flags: Qt.WindowStaysOnTopHint
         // close on click outside – except while our own dropdown is open or the city field is edited
         hideOnWindowDeactivate: false
+        // a click outside (another window, the desktop, the panel) takes the focus away: close
+        onActiveChanged: if (!active && root.open && Date.now() - root.openedAt > 600) deactivateTimer.restart()
         readonly property rect scr: Plasmoid.containment.screenGeometry
         x: scr.x + Math.round((scr.width - width) / 2)
         y: scr.y + scr.height - height - 62

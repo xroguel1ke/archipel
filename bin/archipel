@@ -1523,6 +1523,53 @@ def cmd_revert(args):
     p = palette_from_image(st["wallpaper"]) if st["auto"] and st["wallpaper"] else load_palette(st["palette"])
     apply_palette(p, fast=True)
 
+# The switcher is a session: everything changed while it is open (wallpaper, style, tint, colors from
+# wallpaper, day/night) is undone when it closes without Enter (Esc, Meta+Space, click outside).
+SESSION = f"{DATA}/switcher-session.json"
+SESSION_KEYS = ("wallpaper", "style", "tint", "auto", "daynight", "mode")
+
+def cmd_session(args):
+    """archipel session begin|commit|cancel   (used by the wallpaper switcher)"""
+    what = args[0] if args else ""
+    st = load_state()
+    if what == "begin":
+        json.dump({k: st.get(k) for k in SESSION_KEYS}, open(SESSION, "w"))
+        return
+    if what == "commit":
+        if os.path.exists(SESSION):
+            os.remove(SESSION)
+        return
+    if what != "cancel":
+        sys.exit("usage: archipel session begin|commit|cancel")
+    try:
+        snap = json.load(open(SESSION))
+    except Exception:
+        snap = None
+    if os.path.exists(SESSION):
+        os.remove(SESSION)
+    if snap is None:                     # nothing to restore: just drop a leftover preview
+        if os.path.exists(PENDING):
+            cmd_revert([])
+        return
+    changed = any(st.get(k) != snap.get(k) for k in SESSION_KEYS)
+    if not changed:
+        if os.path.exists(PENDING):
+            cmd_revert([])
+        return
+    if bool(st.get("daynight")) != bool(snap.get("daynight")):
+        run("systemctl", "--user", "enable" if snap.get("daynight") else "disable", "--now", "archipel-daynight.timer")
+    for k in SESSION_KEYS:
+        if snap.get(k) is None:
+            st.pop(k, None)
+        else:
+            st[k] = snap[k]
+    save_state(st)
+    if os.path.exists(PENDING):
+        os.remove(PENDING)
+    if st.get("wallpaper"):
+        set_wallpaper(st["wallpaper"])
+    cmd_apply([])
+
 def cmd_tint(args):
     st = load_state()
     mode = args[0] if args else "toggle"
@@ -1754,7 +1801,7 @@ def cmd_status(args):
                 os.remove(f)
             except OSError:
                 pass
-    print(json.dumps(st | {"previewPending": os.path.exists(PENDING), "styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": thumbs, "palettes": pals}))
+    print(json.dumps(st | {"previewPending": os.path.exists(PENDING) or os.path.exists(SESSION), "styles": [{"id": k, "label": v["label"]} for k, v in STYLES.items()], "wallpapers": walls, "thumbs": thumbs, "palettes": pals}))
 
 def thumb(path):
     """Kleines Vorschaubild (640 px JPEG) im Cache, damit der Switcher flüssig bleibt."""
@@ -1801,7 +1848,7 @@ def main():
             return
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
-     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style,
+     "preview": cmd_preview, "revert": cmd_revert, "session": cmd_session, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style,
      "mode": cmd_mode, "guard": cmd_guard, "_boot-stage": cmd_boot_stage, "widgets-fix": cmd_widgets_fix, "daynight": cmd_daynight, "doctor": cmd_doctor}[cmd](args)
 
 if __name__ == "__main__":
