@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Walker's default layout (abenz1267/walker v2.17.2, GPL-3.0), changed by Archipel: package search
-     (own theme = own window, so it never shows the app list first): bottom center like the launcher, but wide
+     (own process via bin/archipel-packages, so it never shows the app list first): bottom center like the launcher, but wide
      from the start for the details pane -->
 <interface>
   <requires lib="gtk" version="4.0"></requires>

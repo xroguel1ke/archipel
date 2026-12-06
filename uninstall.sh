@@ -78,6 +78,7 @@ if [[ -f "$HOME/.config/systemd/user/archipel-walker.service" ]]; then
     systemctl --user daemon-reload
 fi
 rm -rf "$HOME/.config/walker/themes/archipel" "$HOME/.config/walker/themes/archipel-packages"
+rm -f "$HOME/.local/bin/archipel-packages"
 for f in "$HOME/.config/walker/config.toml" "$HOME/.config/elephant/archlinuxpkgs.toml" "$HOME/.config/elephant/elephant.toml"; do
     grep -qxF "$MARK" "$f" 2>/dev/null && rm -f "$f"
 done

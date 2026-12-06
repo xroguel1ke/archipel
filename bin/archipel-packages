@@ -1,0 +1,8 @@
+#!/bin/sh
+# Package search (Ctrl+Meta+Alt+Space): its own Walker process instead of the launcher service.
+# Sharing the service, Walker showed the launcher's window for a moment before the packages.
+# Its own D-Bus session keeps it apart from the service (Walker allows only one instance per session).
+# Pressed again while open: close it (Esc and a click outside end the process themselves).
+pkill -f '^walker -t archipel-packages' && exit 0
+export GDK_DEBUG=no-portals GTK_A11Y=none   # no portal/a11y services inside the private bus (they would linger)
+exec dbus-run-session -- walker -t archipel-packages -m archlinuxpkgs
