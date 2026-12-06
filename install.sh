@@ -444,6 +444,10 @@ EOF
     }
     reg_shortcut archipel-launcher.desktop "Archipel Launcher" $((0x10000000 | 0x08000000 | 0x20))
     reg_shortcut archipel-packages.desktop "Archipel Packages" $((0x04000000 | 0x10000000 | 0x08000000 | 0x20))
+    # KRunner: drop its Alt+Space (a second launcher next to Meta+Alt+Space); Search key and Alt+F2 stay
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setShortcutKeys "['org.kde.krunner.desktop','_launch','KRunner','KRunner']" \
+        "[([$((0x01000092)), 0, 0, 0],), ([$((0x08000000 | 0x01000031)), 0, 0, 0],)]" 4 >/dev/null 2>&1
     ok "Launcher: Meta+Alt+Space apps, Ctrl+Meta+Alt+Space packages"
 elif (( OPT_LAUNCHER )); then
     warn "Launcher: Walker/Elephant are not installed – skipped"

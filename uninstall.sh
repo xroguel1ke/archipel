@@ -82,6 +82,11 @@ rm -f "$HOME/.local/bin/archipel-packages"
 for f in "$HOME/.config/walker/config.toml" "$HOME/.config/elephant/archlinuxpkgs.toml" "$HOME/.config/elephant/elephant.toml"; do
     grep -qxF "$MARK" "$f" 2>/dev/null && rm -f "$f"
 done
+if [[ -f "$HOME/.local/share/applications/archipel-launcher.desktop" ]]; then   # KRunner gets Alt+Space back
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setShortcutKeys "['org.kde.krunner.desktop','_launch','KRunner','KRunner']" \
+        "[([$((0x01000092)), 0, 0, 0],), ([$((0x08000000 | 0x01000031)), 0, 0, 0],), ([$((0x08000000 | 0x20)), 0, 0, 0],)]" 4 >/dev/null 2>&1
+fi
 for d in archipel-launcher archipel-packages; do
     [[ -f "$HOME/.local/share/applications/$d.desktop" ]] || continue
     rm -f "$HOME/.local/share/applications/$d.desktop"
