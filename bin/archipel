@@ -243,7 +243,7 @@ def build_palette(h1, h2, hb, mode, tint=True, style=None):
         deg = hs * 360
         w = max(0.0, min(1.0, min(deg - 15, 75 - deg) / 20))
         if w:
-            sat *= 1 - 0.5 * w
+            sat *= 1 - 0.8 * w
             hs = (deg - 0.6 * w * (deg - 22)) / 360
     ts, hm = st["term_s"], st["harm"]
     p = {k: fromhls(hs, l, min(1.0, s * sat)) for k, (l, s) in L.items()}
