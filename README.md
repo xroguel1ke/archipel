@@ -31,6 +31,7 @@ A few questions come first (Enter = yes), then it runs on its own:
 | **Desktop** | Island panel (replaces your panels, pinned apps stay), desktop widgets, windows reopen where they were; lock screen, login screen, boot menu (Limine) and boot splash (Plymouth) follow the theme |
 | **Look** | Klassy window decoration, Darkly application style, icons with matching folder colors, rounded corners |
 | **Terminal** | kitty, fish, Starship, fastfetch; kitty and fish become the defaults, Alacritty gets the same colors |
+| **Launcher** | [Walker](https://github.com/abenz1267/walker) in the theme colors: apps on **Meta+Alt+Space**, Arch and AUR packages with live search on **Ctrl+Meta+Alt+Space** |
 | **Apps** | Themes what it finds: Discord (Vesktop/Equibop/Vencord), Spotify (Spicetify), Steam (Millennium) |
 | **Spotify** | Debug port for live color changes (see *Security*) |
 | **Weather** | `auto`, a city name, or `off` |
@@ -56,6 +57,10 @@ Meta+Space opens the switcher: scroll or ← → to browse with a live preview, 
 or a click on a card applies. Esc, Meta+Space or a click outside close it and undo everything
 changed while it was open. The chips below switch the color style, surface tint and the day/night
 automatic; the gear holds the desktop widgets and the weather location.
+
+**Meta+Alt+Space** opens the app launcher, **Ctrl+Meta+Alt+Space** the package search (official repos
+and AUR, results while you type). Enter starts the app or installs the package in a terminal; an
+installed package is removed instead. The same shortcut, Esc or a click outside close them.
 
 ```bash
 archipel wallpaper <image>        # set a wallpaper (and its colors)
@@ -104,7 +109,7 @@ archipel doctor                   # check what is active, missing or changed
 
 ## Credits
 
-Klassy, Darkly, Panel Colorizer, Remember Window Positions (rxappdev, GPL-3.0), Kurve, PlasMusic Toolbar, Reversal icons, Spicetify, Midnight
+Klassy, Darkly, Panel Colorizer, Remember Window Positions (rxappdev, GPL-3.0), Walker and Elephant (abenz1267), Kurve, PlasMusic Toolbar, Reversal icons, Spicetify, Midnight
 Discord theme (refact0r), Millennium, Adwaita for Steam (tkashkin), Fluent-kde dialog frame
 (vinceliuice, GPL-3.0), Open-Meteo, GeoClue/BeaconDB, Google Fonts. Third-party parts are downloaded
 from their upstream sources during installation, except the modified dialog frame in

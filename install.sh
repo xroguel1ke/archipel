@@ -82,7 +82,7 @@ AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
 # ---------------------------------------------------------------- choices
 OPTS=(OPT_PANEL OPT_DESKTOP OPT_SCREENS OPT_WALLS OPT_STYLE OPT_ICONS OPT_ROUNDED OPT_KITTY OPT_STARSHIP OPT_FASTFETCH
       OPT_FISH OPT_DEFSHELL OPT_DEFTERM OPT_DISCORD OPT_EQUIBOP OPT_EQUIBOPAUTO OPT_SPICE OPT_SPOTPORT OPT_STEAM
-      OPT_MILLONLY OPT_CLAUDE OPT_AUTOSTART OPT_BOOT OPT_ALACRITTY WEATHER)
+      OPT_MILLONLY OPT_CLAUDE OPT_AUTOSTART OPT_BOOT OPT_ALACRITTY OPT_LAUNCHER WEATHER)
 for v in "${OPTS[@]}"; do printf -v "$v" 0; done
 WEATHER="auto"; OTHERS=""
 
@@ -113,6 +113,7 @@ else
     ask DESK "Desktop"  "island panel + widgets – replaces your panels, pinned apps stay" y
     ask LOOK "Look"     "window decoration, app style, icons, rounded corners" y
     ask TERM "Terminal" "kitty, fish, Starship, fastfetch – kitty and fish become your defaults" y
+    ask LAUNCHER "Launcher" "app launcher (Meta+Alt+Space) and Arch/AUR package search (Ctrl+Meta+Alt+Space), both Walker" y
     OPT_APPS=0; (( ${#APPS[@]} )) && { al=$(printf ', %s' "${APPS[@]}"); ask APPS "Apps" "theme ${al:2}" y; }
     OPT_PANEL=$OPT_DESK; OPT_DESKTOP=$OPT_DESK; OPT_SCREENS=$OPT_DESK; OPT_WALLS=1; OPT_AUTOSTART=1
     OPT_BOOT=$OPT_DESK                                              # boot menu + splash follow the theme
@@ -169,6 +170,8 @@ PATHS=(
   .config/systemd/user/archipel-brave-tabs.service .config/systemd/user/default.target.wants/archipel-brave-tabs.path
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/archipel-vizpause
   .cache/archipel .config/cava .config/dconf/user .local/share/plasma/desktoptheme/archipel
+  .config/walker .config/elephant .config/systemd/user/archipel-walker.service
+  .local/share/applications/archipel-launcher.desktop .local/share/applications/archipel-packages.desktop
 )
 if [[ ! -f "$STATE/backup.tar" ]]; then
     : > "$STATE/existed.txt"; : > "$STATE/missing.txt"
@@ -238,6 +241,10 @@ if (( OPT_SPICE )); then
     pkg_aur spicetify-cli
 fi
 (( OPT_STEAM ))     && pkg_aur millennium
+if (( OPT_LAUNCHER )); then   # Walker + its Elephant backend with the app and package providers
+    if installed walker || pacman -Si walker >/dev/null 2>&1; then pkg_repo walker; else pkg_aur walker; fi
+    pkg_aur elephant elephant-desktopapplications elephant-archlinuxpkgs
+fi
 if (( NOPKG )); then info "Skipped (--no-packages)"; else (( ${#NEWPKGS[@]} )) || ok "Nothing new to install"; fi
 
 # ---------------------------------------------------------------- files
@@ -361,6 +368,73 @@ if (( OPT_DESKTOP )); then
         kwriteconfig6 --file kwinrc --group Script-$RWP --key restoreMinimized false
         ok "Windows reopen where they were"
     fi
+fi
+# ---- launcher (Walker): Meta+Alt+Space apps, Ctrl+Meta+Alt+Space Arch/AUR packages
+if (( OPT_LAUNCHER )) && have walker && have elephant; then
+    WC="$HOME/.config/walker"; EC="$HOME/.config/elephant"
+    mkdir -p "$WC/themes/archipel" "$EC" "$HOME/.local/share/applications" "$HOME/.config/systemd/user"
+    MARK="# written by archipel – remove this line to keep your own changes"
+    if [[ ! -f "$WC/config.toml" ]] || grep -qxF "$MARK" "$WC/config.toml"; then
+        if [[ "${LANG:-}" == de* ]]; then
+            PH_APPS="Apps durchsuchen"; PH_NONE="Nichts gefunden"; PH_PKG="Pakete suchen (Arch + AUR)"; PH_PKGNONE="Keine Pakete gefunden"
+        else
+            PH_APPS="Search apps"; PH_NONE="No results"; PH_PKG="Search packages (Arch + AUR)"; PH_PKGNONE="No packages found"
+        fi
+        cat > "$WC/config.toml" <<EOF
+$MARK
+theme = "archipel"
+close_when_open = true     # the same shortcut closes it again
+click_to_close = true      # so does a click outside
+hide_quick_activation = true
+selection_wrap = true
+
+[providers]
+default = ["desktopapplications"]
+empty = ["desktopapplications"]
+
+[placeholders]
+"default" = { input = "$PH_APPS", list = "$PH_NONE" }
+"archlinuxpkgs" = { input = "$PH_PKG", list = "$PH_PKGNONE" }
+EOF
+    fi
+    # packages open in a terminal that stays open until Enter, so the result can be read
+    if [[ ! -f "$EC/archlinuxpkgs.toml" ]] || grep -qxF "$MARK" "$EC/archlinuxpkgs.toml"; then
+        H=${AUR:-sudo pacman}
+        cat > "$EC/archlinuxpkgs.toml" <<EOF
+$MARK
+command_install = "sh -c '$H -S %VALUE%; echo; read -r -p \"Enter = close \" _'"
+command_remove = "sh -c '$H -Rns %VALUE%; echo; read -r -p \"Enter = close \" _'"
+EOF
+    fi
+    if have kitty && { [[ ! -f "$EC/elephant.toml" ]] || grep -qxF "$MARK" "$EC/elephant.toml"; }; then
+        printf '%s\nterminal_cmd = "kitty -e"\n' "$MARK" > "$EC/elephant.toml"
+    fi
+    # Elephant (backend) and Walker as resident services: the launcher opens instantly
+    mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/elephant"   # Elephant does not create it: the package list would never be stored
+    elephant service enable >/dev/null 2>&1 || true
+    printf '[Unit]\nDescription=Walker launcher service (Archipel)\nAfter=graphical-session.target elephant.service\nPartOf=graphical-session.target\n\n[Service]\nExecStart=/usr/bin/walker --gapplication-service\nRestart=on-failure\n\n[Install]\nWantedBy=graphical-session.target\n' \
+        > "$HOME/.config/systemd/user/archipel-walker.service"
+    systemctl --user daemon-reload
+    systemctl --user enable --now elephant.service archipel-walker.service >/dev/null 2>&1 || true
+    systemctl --user restart elephant.service archipel-walker.service >/dev/null 2>&1 || true
+    # global shortcuts: hidden .desktop entries, registered with KDE's shortcut daemon
+    printf '[Desktop Entry]\nType=Application\nName=Archipel Launcher\nExec=walker\nIcon=search\nNoDisplay=true\nX-KDE-Shortcuts=Meta+Alt+Space\n' \
+        > "$HOME/.local/share/applications/archipel-launcher.desktop"
+    printf '[Desktop Entry]\nType=Application\nName=Archipel Packages\nExec=walker -m archlinuxpkgs\nIcon=package-x-generic\nNoDisplay=true\nX-KDE-Shortcuts=Ctrl+Meta+Alt+Space\n' \
+        > "$HOME/.local/share/applications/archipel-packages.desktop"
+    kbuildsycoca6 >/dev/null 2>&1 || true
+    reg_shortcut() {  # desktop-file name, label, Qt key code
+        local id="['$1','_launch','$2','$2']"
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.doRegister "$id" >/dev/null 2>&1
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.setShortcutKeys "$id" "[([$3, 0, 0, 0],)]" 6 >/dev/null 2>&1
+    }
+    reg_shortcut archipel-launcher.desktop "Archipel Launcher" $((0x10000000 | 0x08000000 | 0x20))
+    reg_shortcut archipel-packages.desktop "Archipel Packages" $((0x04000000 | 0x10000000 | 0x08000000 | 0x20))
+    ok "Launcher: Meta+Alt+Space apps, Ctrl+Meta+Alt+Space packages"
+elif (( OPT_LAUNCHER )); then
+    warn "Launcher: Walker/Elephant are not installed – skipped"
 fi
 kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 8
 kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0

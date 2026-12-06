@@ -69,6 +69,25 @@ if [[ -f "$STATE/rwp-installed" ]]; then
     kwriteconfig6 --file kwinrc --group Plugins --key rememberwindowpositionsEnabled false
 fi
 
+# launcher (Walker): our theme, configs (only those still marked as ours), services, shortcuts
+MARK="# written by archipel – remove this line to keep your own changes"
+if [[ -f "$HOME/.config/systemd/user/archipel-walker.service" ]]; then
+    systemctl --user disable --now archipel-walker.service >/dev/null 2>&1
+    rm -f "$HOME/.config/systemd/user/archipel-walker.service"
+    grep -qxF "$MARK" "$HOME/.config/elephant/archlinuxpkgs.toml" 2>/dev/null && elephant service disable >/dev/null 2>&1
+    systemctl --user daemon-reload
+fi
+rm -rf "$HOME/.config/walker/themes/archipel"
+for f in "$HOME/.config/walker/config.toml" "$HOME/.config/elephant/archlinuxpkgs.toml" "$HOME/.config/elephant/elephant.toml"; do
+    grep -qxF "$MARK" "$f" 2>/dev/null && rm -f "$f"
+done
+for d in archipel-launcher archipel-packages; do
+    [[ -f "$HOME/.local/share/applications/$d.desktop" ]] || continue
+    rm -f "$HOME/.local/share/applications/$d.desktop"
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.unregister "$d.desktop" "_launch" >/dev/null 2>&1
+done
+
 # system files (pacman hook for Millennium, geoclue config, login image folder)
 if [[ -f "$STATE/system-files.txt" ]]; then
     while read -r f; do
