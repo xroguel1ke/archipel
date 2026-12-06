@@ -52,7 +52,14 @@ if (@WANT_PANEL@) {
     // right island: wallpaper switcher, tray, clock
     var sw = p.addWidget("archipel.switcher");
     if (sw) { sw.currentConfigGroup = ["Shortcuts"]; sw.writeConfig("global", "Meta+Space"); }
-    p.addWidget("org.kde.plasma.systemtray");
+    var tray = p.addWidget("org.kde.plasma.systemtray");
+    if (tray) {
+        // power profiles always visible (a desktop without battery hides it otherwise); brightness,
+        // keyboard layout and the tray media player (the left island already has one) go behind the arrow
+        tray.currentConfigGroup = ["General"];
+        tray.writeConfig("shownItems", ["org.kde.plasma.battery"]);
+        tray.writeConfig("hiddenItems", ["org.kde.plasma.brightness", "org.kde.plasma.keyboardlayout", "org.kde.plasma.mediacontroller"]);
+    }
     var c = p.addWidget("org.kde.plasma.digitalclock");
     c.currentConfigGroup = ["Appearance"];
     c.writeConfig("showDate", false);
