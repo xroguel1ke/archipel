@@ -279,7 +279,7 @@ def dark_variant(p):
     übernehmen aber Akzente und Tönung der aktuellen Palette."""
     if p.get("mode") == "light" and p.get("hues"):
         h1, h2, hb = p["hues"]
-        return build_palette(h1, h2, hb, "dark", p.get("tint", True), p.get("style"))
+        return ensure_contrast(build_palette(h1, h2, hb, "dark", p.get("tint", True), p.get("style")))
     return p
 
 def term_colors(p):
@@ -301,9 +301,43 @@ def lum(c):
     r, g, b = hx(c)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
+def wcag(a, b):
+    """WCAG contrast ratio of two colors (1 … 21)."""
+    def rl(c):
+        return sum(w * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+                   for w, v in zip((0.2126, 0.7152, 0.0722), hx(c)))
+    x, y = sorted((rl(a), rl(b)))
+    return (y + 0.05) / (x + 0.05)
+
+def readable(c, bgs, ratio):
+    """c with its lightness moved (away from the backgrounds) until it reaches ratio on every bg."""
+    h, l, s = hls(c)
+    up = hls(bgs[0])[1] < 0.5
+    for _ in range(100):
+        if min(wcag(fromhls(h, l, s), b) for b in bgs) >= ratio or not 0 < l < 1:
+            break
+        l = min(1.0, l + 0.01) if up else max(0.0, l - 0.01)
+    return fromhls(h, l, s)
+
+# minimum contrast of every text color on every window surface (WCAG ratios: 4.5 = AA body text)
+TEXT_CONTRAST = {"fg": 10.0, "fgSoft": 7.0, "fgDim": 4.8}
+
+def ensure_contrast(p):
+    """Same text contrast everywhere and for every palette (generated or fixed): text colors are
+    checked against all surfaces they appear on, links/accents used as text against the window."""
+    surf = [p[k] for k in ("bg1", "bg2", "bg3", "view") if k in p]
+    p = dict(p)
+    for k, r in TEXT_CONTRAST.items():
+        if k in p:
+            p[k] = readable(p[k], surf, r)
+    for k in ("accent2", "red", "green", "yellow", "blue"):      # links, messages, terminal colors
+        if k in p:
+            p[k] = readable(p[k], [p["bg1"], p["view"]], 4.5)
+    return p
+
 def on(c):
-    """Lesbare Textfarbe auf Farbe c."""
-    return "#0b0a14" if lum(c) > 0.55 else "#ffffff"
+    """Lesbare Textfarbe auf Farbe c: whichever of near-black / white has more contrast."""
+    return max(("#0b0a14", "#ffffff"), key=lambda t: wcag(t, c))
 
 # ---------------------------------------------------------------- Ziele
 def t_kde(p):
@@ -502,7 +536,7 @@ scrollbar {{ opacity: 0; }}
   background: {p['bg1']};
   padding: 16px;
   border-radius: 22px;
-  border: 1px solid {rgba(fg, 0.08)};
+  border: 1.5px solid {rgba(acc, 0.75)};   /* same rim as popups and the window outline */
 }}
 .preview-box, .elephant-hint, .placeholder {{ color: {p['fgDim']}; }}
 .search-container {{ border-radius: 18px; }}
@@ -514,7 +548,7 @@ scrollbar {{ opacity: 0; }}
   padding: 10px 16px;
   color: {fg};
 }}
-.input placeholder {{ opacity: 0.45; }}
+.input placeholder {{ color: {p['fgDim']}; }}
 .input selection {{ background: {rgba(acc, 0.45)}; }}
 .list {{ color: {fg}; margin-top: 10px; }}
 .item-box {{ border-radius: 14px; padding: 8px 12px; border: 1px solid transparent; }}
@@ -524,17 +558,17 @@ child:selected .item-box, row:selected .item-box {{
   border: 1px solid {rgba(acc, 0.9)};
 }}
 .item-text {{ font-weight: 600; }}
-.item-subtext {{ font-size: 12px; opacity: 0.55; }}
-.providerlist .item-subtext {{ font-size: unset; opacity: 0.75; }}
+.item-subtext {{ font-size: 12px; color: {p['fgDim']}; }}
+.providerlist .item-subtext {{ font-size: unset; }}
 .item-quick-activation {{ background: {rgba(acc, 0.2)}; border-radius: 6px; padding: 6px 9px; }}
 .item-image-text {{ font-size: 28px; }}
 .preview {{ border: 1px solid {rgba(fg, 0.1)}; border-radius: 14px; padding: 10px; color: {fg}; background: {p['view']}; }}
 .preview .large-icons {{ -gtk-icon-size: 64px; }}
 .calc .item-text {{ font-size: 24px; }}
 .keybinds {{ padding-top: 10px; border-top: 1px solid {rgba(fg, 0.08)}; font-size: 12px; color: {p['fgDim']}; }}
-.keybind-button {{ opacity: 0.6; }}
-.keybind-button:hover {{ opacity: 0.9; }}
-.keybind-bind {{ text-transform: lowercase; opacity: 0.5; }}
+.keybind-button {{ color: {p['fgDim']}; }}
+.keybind-button:hover {{ color: {fg}; }}
+.keybind-bind {{ text-transform: lowercase; color: {p['fgDim']}; }}
 .keybind-label {{ padding: 2px 6px; border-radius: 6px; border: 1px solid {rgba(fg, 0.25)}; }}
 .error {{ padding: 10px; border-radius: 12px; background: @error_bg_color; color: @error_fg_color; }}
 :not(.calc).current {{ font-style: italic; }}
@@ -656,7 +690,7 @@ body {{
     --text-2: {p['fg']};
     --text-3: {p['fgSoft']};
     --text-4: {p['fgDim']};
-    --text-5: {light(p['fgDim'], -0.1)};
+    --text-5: {p['fgDim']};
     --bg-1: {p['bg3']};
     --bg-2: {p['bg2']};
     --bg-3: {p['bg0']};
@@ -1284,6 +1318,7 @@ PARALLEL = {"Spotify", "Steam", "Discord", "Walker"}      # do not touch KDE/Pla
 CHAINS = [["Panel", "Widgets"], ["fastfetch", "Kitty", "Starship", "Shell"]]
 
 def apply_palette(p, fast=False, only=None):
+    p = ensure_contrast(p)
     os.makedirs(f"{DATA}/generated", exist_ok=True)
     json.dump(p, open(f"{DATA}/generated/current.json", "w"), indent=1)
     def one(name, fn):

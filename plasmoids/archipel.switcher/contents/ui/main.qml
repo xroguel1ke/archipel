@@ -583,7 +583,7 @@ PlasmoidItem {
                                 text: root.shown.length ? root.nice(root.shown[view.currentIndex] || "") : ""
                                 font.weight: Font.DemiBold
                             }
-                            PC3.Label { text: "\u2315  " + i18n("Type to search"); opacity: 0.4 }
+                            PC3.Label { text: "\u2315  " + i18n("Type to search"); opacity: 0.7 }   // ≈ fgDim (secondary text, same contrast as elsewhere)
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -683,7 +683,7 @@ PlasmoidItem {
                     Layout.bottomMargin: 6
                     spacing: Kirigami.Units.smallSpacing + 2
                     Item { Layout.fillWidth: true }
-                    PC3.Label { text: i18n("Desktop widgets:"); opacity: 0.6 }
+                    PC3.Label { text: i18n("Desktop widgets:"); opacity: 0.7 }   // ≈ fgDim (secondary text, same contrast as elsewhere)
                     Repeater {
                         model: [{ id: "visualizer", label: i18n("Audio visualizer") },
                                 { id: "sysinfo", label: i18n("System info") },
@@ -697,7 +697,7 @@ PlasmoidItem {
                         }
                     }
                     Item { implicitWidth: Kirigami.Units.largeSpacing }
-                    PC3.Label { text: i18n("Weather:"); opacity: 0.6 }
+                    PC3.Label { text: i18n("Weather:"); opacity: 0.7 }   // ≈ fgDim (secondary text, same contrast as elsewhere)
                     PC3.TextField {
                         id: cityField
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 10
