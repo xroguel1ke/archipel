@@ -108,6 +108,7 @@ if you want, the packages it installed. Log out and back in afterwards.
 archipel wallpaper ~/Pictures/Wallpapers/neon-city-rosa.jpg   # set wallpaper (+ colors in auto mode)
 archipel auto on|off        # colors from the wallpaper, or the fixed Archipel palette
 archipel tint on|off        # surfaces lightly tinted (Material-like) or neutral grey/cream
+archipel mode light|dark|auto  # force light or dark; auto = the wallpaper decides (a new wallpaper resets it)
 archipel style tonalspot    # color style (Material-You-like): neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
 archipel apply              # re-apply the current state
 archipel widget visualizer off   # desktop widgets: visualizer, sysinfo, clock
@@ -122,6 +123,9 @@ archipel weather auto       # weather location: auto (GeoClue) or e.g. `archipel
   and Spotify (with the debug port) change instantly. **Steam** only picks up new colors when Steam
   starts (Millennium does not allow live updates). Without the Spotify debug port, Spotify restarts
   itself the next time playback is paused.
+- **Light/dark switched in KDE** (System Settings, quick settings, day/night): a KDE global theme
+  resets colors, application style, window decoration and Plasma style. Archipel notices this within
+  a few seconds, switches itself to light or dark accordingly and restores the rest.
 - **Brave** can't be themed by a script; with Theme *QT* it follows the KDE colors on its own.
   With Darkly installed, `archipel-brave-tabs` darkens Brave's tab strip so the active tab stands
   out (strength: `FACTOR` in `~/.local/bin/archipel-brave-tabs`; restart Brave after a theme change).

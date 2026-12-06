@@ -9,6 +9,7 @@
   archipel widget NAME on|off  desktop widgets: visualizer, sysinfo, clock
   archipel weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
   archipel style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
+  archipel mode auto|light|dark  force light or dark (auto: the wallpaper decides; a new wallpaper resets it)
   archipel status              state as JSON (for the switcher)
 """
 import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, threading, time
@@ -74,7 +75,8 @@ def plasma_script(js):
     return run("qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js)
 
 # ---------------------------------------------------------------- Palette aus Bild
-def palette_from_image(path):
+def palette_from_image(path, forced=True):
+    """forced=False ignores a light/dark mode set via `archipel mode` / a KDE light-dark switch."""
     from PIL import Image
     im = Image.open(path)
     im.draft("RGB", (320, 320))   # JPEG: decode at reduced size (~3x faster, same palette)
@@ -92,6 +94,8 @@ def palette_from_image(path):
         lum += 0.2126 * r / 255 + 0.7152 * g / 255 + 0.0722 * b / 255
     lum /= len(px)
     mode = "light" if lum > 0.62 else "dark"
+    if forced and load_state().get("mode") in ("light", "dark"):
+        mode = load_state()["mode"]
     smooth = [bins[i - 1] * 0.5 + bins[i] + bins[(i + 1) % 36] * 0.5 for i in range(36)]
     order = sorted(range(36), key=lambda i: -smooth[i])
     if smooth[order[0]] < 1:
@@ -778,7 +782,7 @@ def t_shell(p):
 # archipel only changes what color those slots have in kitty. Rainbow / Fruit Salad: different
 # (shuffled, fixed per wallpaper) colors per slot; all other styles: every slot = accent color.
 FF_SLOTS = {"os": 17, "kernel": 18, "uptime": 19, "cpu": 30, "gpu": 31, "memory": 32, "disk": 33}
-FF_DISPLAY_BASE = 2          # display lines use slots 21..29 ("2{index}")
+FF_DISPLAY_BASE = 2          # display lines use slots 20..29 ("2{index}"; the index starts at 0 or 1 depending on the fastfetch version)
 MULTICOLOR_STYLES = ("rainbow", "fruitsalad")
 
 # harmonious sequences (hue offsets from the accent, fraction of the wheel); all colors share the
@@ -789,14 +793,14 @@ FF_HARMONY = {
 }
 
 def ff_slot_colors(p):
-    slots = sorted(set(FF_SLOTS.values()) | set(range(21, 30)))
+    slots = sorted(set(FF_SLOTS.values()) | set(range(20, 30)))
     seq = FF_HARMONY.get(p.get("style"))
     if not seq:
         return {n: p["accent"] for n in slots}
     h, l, s_ = hls(p["accent"])
     s_ = min(max(s_, 0.55), 0.85)
     l = min(max(l, 0.55), 0.72) if p.get("mode") != "light" else min(max(l, 0.38), 0.48)
-    order = [17, 18, 19, 30, 31, 32, 33] + list(range(21, 30))
+    order = [17, 18, 19, 30, 31, 32, 33] + list(range(20, 30))
     return {n: fromhls(h + seq[k % len(seq)], l, s_) for k, n in enumerate(order)}
 
 # ---- fastfetch logo that can be swapped LIVE in open kitty windows:
@@ -1006,6 +1010,7 @@ def cmd_apply(args):
     # an unfinished preview (e.g. plasmashell restarted while the switcher was open) must not leave
     # the previewed wallpaper behind the saved colors
     end_preview(st)
+    restore_look()
     only = None
     if not args and os.environ.get("ARCHIPEL_LOGIN"):
         sig = f"{DATA}/generated/applied.sig"
@@ -1017,11 +1022,71 @@ def cmd_apply(args):
     else:
         apply_palette(load_palette(st["palette"]), only=only)
 
+def _kread(file, group, key):
+    r = run("kreadconfig6", "--file", file, *[x for g in group for x in ("--group", g)], "--key", key)
+    return r.stdout.strip() if r else ""
+
+def restore_look():
+    """Put back what a KDE global theme switch (light/dark) resets: Plasma style, application style,
+    window decoration. Only writes when something differs. Returns True if anything was restored."""
+    done = False
+    if os.path.isdir(f"{HOME}/.local/share/plasma/desktoptheme/archipel") and _kread("plasmarc", ["Theme"], "name") != "archipel":
+        run("plasma-apply-desktoptheme", "archipel"); done = True
+    try:   # Klassy + Darkly only if the installer set them up
+        style = "OPT_STYLE=1" in open(f"{HOME}/.local/share/archipel-kde/options").read()
+    except OSError:
+        style = False
+    if style and glob.glob("/usr/lib/qt6/plugins/styles/darkly*.so") and _kread("kdeglobals", ["KDE"], "widgetStyle") != "Darkly":
+        run("kwriteconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "widgetStyle", "Darkly")
+        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0")
+        done = True
+    if style and glob.glob("/usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.klassy.so") \
+            and _kread("kwinrc", ["org.kde.kdecoration2"], "library") != "org.kde.klassy":
+        run("kwriteconfig6", "--file", "kwinrc", "--group", "org.kde.kdecoration2", "--key", "library", "org.kde.klassy")
+        run("kwriteconfig6", "--file", "kwinrc", "--group", "org.kde.kdecoration2", "--key", "theme", "Klassy")
+        run("qdbus6", "org.kde.KWin", "/KWin", "reconfigure"); done = True
+    return done
+
+def cmd_mode(args):
+    """archipel mode auto|light|dark   (auto = the wallpaper decides)"""
+    st = load_state()
+    if args and args[0] in ("light", "dark"):
+        st["mode"] = args[0]
+    else:
+        st.pop("mode", None)
+    save_state(st)
+    cmd_apply([])
+
+def cmd_guard(args):
+    """Runs whenever kdeglobals changes (archipel-guard.path). If light/dark was switched in KDE
+    (System Settings, quick settings, day/night) the color scheme is no longer ours: follow that
+    switch with the Archipel theme and restore everything the global theme reset."""
+    if _kread("kdeglobals", ["General"], "ColorScheme") in ("ArchipelA", "ArchipelB"):
+        restore_look()
+        return
+    import fcntl
+    lockf = open(f"{DATA}/run.lock", "w")
+    fcntl.flock(lockf, fcntl.LOCK_EX)
+    if _kread("kdeglobals", ["General"], "ColorScheme") in ("ArchipelA", "ArchipelB"):
+        return
+    try:
+        r, g, b = (int(x) for x in _kread("kdeglobals", ["Colors:Window"], "BackgroundNormal").split(",")[:3])
+        mode = "light" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 128 else "dark"
+    except ValueError:
+        mode = "dark"
+    st = load_state()
+    st["mode"] = mode
+    save_state(st)
+    with open(f"{DATA}/archipel.log", "a") as lf:
+        lf.write(f"{time.strftime('%H:%M:%S')} guard: KDE switched to {mode}\n")
+    cmd_apply([])
+
 def cmd_wallpaper(args):
     st = load_state()
     if os.path.exists(PENDING):
         os.remove(PENDING)
     st["wallpaper"] = set_wallpaper(args[0])
+    st.pop("mode", None)   # a newly chosen wallpaper decides light/dark again
     save_state(st)
     if st["auto"]:
         apply_palette(palette_from_image(st["wallpaper"]))
@@ -1053,7 +1118,7 @@ def cmd_preview(args):
         return
     set_wallpaper(args[0])
     if st["auto"]:
-        apply_palette(palette_from_image(os.path.abspath(args[0])), fast=True)
+        apply_palette(palette_from_image(os.path.abspath(args[0]), forced=False), fast=True)
 
 def cmd_revert(args):
     """Vorschau verwerfen: gespeicherten Zustand wiederherstellen."""
@@ -1227,7 +1292,7 @@ def main():
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
-    if cmd not in ("status",):
+    if cmd not in ("status", "guard"):
         try:
             os.makedirs(DATA, exist_ok=True)
             lp = f"{DATA}/archipel.log"
@@ -1237,7 +1302,7 @@ def main():
                 lf.write(f"{time.strftime('%H:%M:%S')} {cmd} {' '.join(args)}\n")
         except Exception:
             pass
-    if cmd not in ("status", "_spotify-wait"):
+    if cmd not in ("status", "_spotify-wait", "guard"):
         os.makedirs(DATA, exist_ok=True)
         # Jede Anfrage bekommt eine Nummer; eine wartende Vorschau, die inzwischen überholt wurde, entfällt.
         ticket = f"{os.getpid()}-{time.time()}"
@@ -1250,7 +1315,8 @@ def main():
             return
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
-     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style}[cmd](args)
+     "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style,
+     "mode": cmd_mode, "guard": cmd_guard}[cmd](args)
 
 if __name__ == "__main__":
     main()

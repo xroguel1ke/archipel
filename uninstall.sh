@@ -14,7 +14,7 @@ say "Restoring your configuration from before Archipel"
 # Spotify: remove Spicetify patches first (needs the spicetify config that we are about to restore)
 command -v spicetify >/dev/null && { pkill -u "$USER" -x spotify; spicetify restore >/dev/null 2>&1 && ok "Spotify unpatched"; }
 
-systemctl --user disable --now archipel-screens.path archipel-brave-tabs.path >/dev/null 2>&1
+systemctl --user disable --now archipel-screens.path archipel-brave-tabs.path archipel-guard.path >/dev/null 2>&1
 systemctl --user stop plasma-plasmashell.service 2>/dev/null || kquitapp6 plasmashell 2>/dev/null
 sleep 1
 while read -r p; do [[ -n "$p" ]] && rm -rf -- "${HOME:?}/$p"; done < "$STATE/missing.txt"

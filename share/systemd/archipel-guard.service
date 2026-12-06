@@ -1,0 +1,10 @@
+[Unit]
+Description=Archipel: follow a light/dark switch made in KDE, restore the look
+# kdeglobals is written often while switching themes: never give up
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# debounce: a global theme is applied in many small writes (triggers during the wait are merged)
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=%h/.local/bin/archipel guard

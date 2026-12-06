@@ -137,6 +137,8 @@ PATHS=(
   .local/bin/archipel .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
   .local/bin/archipel-screens .local/state/archipel-screens .config/systemd/user/archipel-screens.path
   .config/systemd/user/archipel-screens.service .config/systemd/user/default.target.wants/archipel-screens.path
+  .config/systemd/user/archipel-guard.path .config/systemd/user/archipel-guard.service
+  .config/systemd/user/default.target.wants/archipel-guard.path
   .local/bin/archipel-brave-tabs .config/systemd/user/archipel-brave-tabs.path
   .config/systemd/user/archipel-brave-tabs.service .config/systemd/user/default.target.wants/archipel-brave-tabs.path
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/archipel-vizpause
@@ -527,6 +529,11 @@ if (( OPT_SCREENS )); then
     fi
     "$HOME/.local/bin/archipel-screens" --force >/dev/null 2>&1 || true
 fi
+
+# Light/dark switched in KDE itself (System Settings, quick settings): follow it, restore the look
+mkdir -p "$HOME/.config/systemd/user"
+cp "$REPO/share/systemd/archipel-guard."{path,service} "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload && systemctl --user enable --now archipel-guard.path >/dev/null 2>&1
 
 # Autostart
 mkdir -p "$HOME/.config/autostart"
