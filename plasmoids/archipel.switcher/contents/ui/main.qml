@@ -126,7 +126,7 @@ PlasmoidItem {
                 } catch (e) { console.warn(e); }
             } else if (source.indexOf(" preview ") >= 0 || source.endsWith(" revert") || source.endsWith(" session begin")) {
                 // Vorschau: nichts neu laden, damit das Karussell flüssig bleibt; Fokus sichern
-                if (root.open) { dlg.requestActivate(); full.forceActiveFocus(); }
+                if (root.open && dlg.active) full.forceActiveFocus();   // never re-activate: a click outside must win
             } else {
                 if (source.endsWith(" session cancel") || source.indexOf(" session commit") >= 0) root.closing = false;
                 root.busy = false;
@@ -189,16 +189,17 @@ PlasmoidItem {
     // close when the user clicks somewhere else (another window or the desktop becomes active)
     property double openedAt: 0
     property bool closing: false
+    property bool wasActive: false      // the switcher window got the focus once since opening
     TaskManager.TasksModel {
         id: tasksModel
         onActiveTaskChanged: {
-            if (root.open && Date.now() - root.openedAt > 600) deactivateTimer.restart();
+            if (root.open && root.wasActive) deactivateTimer.restart();
         }
     }
 
     Timer {
         id: deactivateTimer
-        interval: 250
+        interval: 120
         onTriggered: {
             if (dlg.active || !root.open) return;
             root.open = false;
@@ -251,29 +252,36 @@ PlasmoidItem {
         }
     }
 
-    compactRepresentation: MouseArea {
+    compactRepresentation: Item {
         // just the icon: the panel colorizer already adds a margin around every widget, extra
         // padding here made the gap to the tray icons larger than the gaps between them
         Layout.minimumWidth: Kirigami.Units.iconSizes.small
         Layout.maximumWidth: Layout.minimumWidth
-        hoverEnabled: true
-        onClicked: {
-            // a click on the icon while open first deactivates the switcher (closes it): don't reopen
-            if (!root.open && Date.now() - root.closedAt < 400) return;
-            root.open = !root.open;
+        // clickable where the icon is drawn (it sits 9 px to the right, inside the colorizer margin)
+        MouseArea {
+            id: iconMa
+            anchors.fill: icon
+            anchors.margins: -4
+            hoverEnabled: true
+            onClicked: {
+                // a click on the icon while open first deactivates the switcher (closes it): don't reopen
+                if (!root.open && Date.now() - root.closedAt < 400) return;
+                root.open = !root.open;
+            }
         }
         Kirigami.Icon {
+            id: icon
             anchors.centerIn: parent
             // the colorizer's margins (widget + tray) still leave a wider gap than between the tray
             // icons: draw the icon that much closer to the tray
             anchors.horizontalCenterOffset: 9
             width: Kirigami.Units.iconSizes.small
             height: width
-            opacity: parent.containsMouse || root.open ? 1 : 0.6
+            opacity: iconMa.containsMouse || root.open ? 1 : 0.6
             source: Qt.resolvedUrl("../images/archipel-symbolic.svg")
             isMask: true
             color: Kirigami.Theme.textColor
-            active: parent.containsMouse
+            active: iconMa.containsMouse
         }
     }
 
@@ -285,13 +293,17 @@ PlasmoidItem {
         // close on click outside – except while our own dropdown is open or the city field is edited
         hideOnWindowDeactivate: false
         // a click outside (another window, the desktop, the panel) takes the focus away: close
-        onActiveChanged: if (!active && root.open && Date.now() - root.openedAt > 600) deactivateTimer.restart()
+        onActiveChanged: {
+            if (active) { focusKick.stop(); root.wasActive = true; full.forceActiveFocus(); }
+            else if (root.open && root.wasActive) deactivateTimer.restart();
+        }
         readonly property rect scr: Plasmoid.containment.screenGeometry
         x: scr.x + Math.round((scr.width - width) / 2)
         y: scr.y + scr.height - height - 62
         onVisibleChanged: {
             if (visible) {
                 root.openedAt = Date.now();
+                root.wasActive = false;
                 // always open on the current wallpaper (an earlier browse left "moved" set)
                 view.moved = false;
                 view.syncToCurrent();
