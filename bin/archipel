@@ -239,12 +239,13 @@ def build_palette(h1, h2, hb, mode, tint=True, style=None):
         hs, sat = (0.62, 0.06) if mode == "dark" else (0.11, 0.5)
     hs0, sat0 = hs, sat                                          # panel islands (bg0) keep the plain tint
     if tint and mode == "dark":
-        # dark orange/yellow tints turn muddy olive-brown: less saturated and nudged towards red-brown
+        # dark orange/yellow tints read as olive (greenish) at low lightness: keep them brown, but
+        # turned towards red-brown, where they stay warm instead of drifting to green
         deg = hs * 360
         w = max(0.0, min(1.0, min(deg - 15, 75 - deg) / 20))
         if w:
-            sat *= 1 - 0.8 * w
-            hs = (deg - 0.6 * w * (deg - 22)) / 360
+            sat *= 1 - 0.1 * w
+            hs = (deg - 0.9 * w * (deg - 20)) / 360
     ts, hm = st["term_s"], st["harm"]
     p = {k: fromhls(hs, l, min(1.0, s * sat)) for k, (l, s) in L.items()}
     p["bg0"] = fromhls(hs0, L["bg0"][0], min(1.0, L["bg0"][1] * sat0))

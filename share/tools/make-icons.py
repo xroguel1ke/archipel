@@ -64,6 +64,18 @@ def patch_theme(base):
         open(idx, "w").write(s.replace("[Icon Theme]\n", "[Icon Theme]\nFollowsColorScheme=true\n", 1))
 
 
+def link_aliases(base_dir, overlay_dir):
+    """Aliases like inode-directory -> folder.svg live in the base theme as symlinks; without them in
+    the overlay, plain folders (mime icon inode-directory) fell through to the base theme's pink."""
+    have = set(os.listdir(overlay_dir))
+    for f in os.listdir(base_dir):
+        p = f"{base_dir}/{f}"
+        if f not in have and os.path.islink(p):
+            tgt = os.readlink(p)
+            if "/" not in tgt and tgt in have:
+                os.symlink(tgt, f"{overlay_dir}/{f}")
+
+
 def main():
     os.makedirs(ICONS, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="reversal-")
@@ -104,6 +116,7 @@ def main():
                 os.makedirs(f"{t}/status/scalable")
                 for f in os.listdir(src):
                     shutil.copy(f"{src}/{f}", f"{t}/places/scalable/{f}")
+                link_aliases(f"{ICONS}/{base}/places/scalable", f"{t}/places/scalable")
                 if steam_svg:
                     open(f"{t}/status/scalable/steam_tray_mono.svg", "w").write(steam_svg)
                 open(f"{t}/index.theme", "w").write(
