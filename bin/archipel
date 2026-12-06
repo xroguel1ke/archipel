@@ -584,7 +584,7 @@ child:selected .item-box, row:selected .item-box {{
 .preview {{ border: 1px solid {rgba(fg, 0.1)}; border-radius: 14px; padding: 10px; color: {fg}; background: {rgba(fg, 0.03)}; }}
 .preview .large-icons {{ -gtk-icon-size: 64px; }}
 .calc .item-text {{ font-size: 24px; }}
-.keybinds {{ padding-top: 10px; border-top: 1px solid {rgba(fg, 0.08)}; font-size: 12px; color: {p['fgDim']}; }}
+.keybinds {{ padding: 0; border: none; font-size: 12px; color: {p['fgDim']}; }}   /* hints are hidden (hide_action_hints) */
 .keybind-button {{ color: {p['fgDim']}; }}
 .keybind-button:hover {{ color: {fg}; }}
 .keybind-bind {{ text-transform: lowercase; color: {p['fgDim']}; }}

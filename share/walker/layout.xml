@@ -122,7 +122,7 @@
             <child>
               <object class="GtkBox" id="Keybinds">
                 <property name="hexpand">true</property>
-                <property name="margin-top">10</property>
+                <property name="margin-top">0</property>
                 <style>
                   <class name="keybinds"></class>
                 </style>
