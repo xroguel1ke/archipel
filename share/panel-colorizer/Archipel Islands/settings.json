@@ -37,12 +37,12 @@
     "border": {
      "enabled": true,
      "customSides": false,
-     "width": 2,
+     "width": 1,
      "color": {
       "enabled": true,
       "sourceType": 0,
       "custom": "#ff8229",
-      "alpha": 0.8
+      "alpha": 0.45
      }
     },
     "shadow": {

@@ -299,11 +299,11 @@ src = open(sys.argv[1]).read()
 src = re.sub(r"^\[Windeco Preset [^\]]+\]$", "[Windeco Preset Archipel]", src, flags=re.M)
 want = {"WindowCornerRadius": "12", "TitleBarOpacityActive": "88", "TitleBarOpacityInactive": "88",
         "BlurTransparentTitleBars": "true", "ApplyOpacityToHeader": "true", "ColorizeWindowOutlineWithButton": "false",
-        # window outline like the panel islands: accent (active), contrast (inactive), 2 px
+        # window outline like the panel islands: accent (active), contrast (inactive), 1.5 px like the popups and panel islands
         "WindowOutlineStyleActive": "WindowOutlineAccentWithContrast", "WindowOutlineStyleInactive": "WindowOutlineContrast",
         "WindowOutlineAccentWithContrastOpacityActive": "100", "WindowOutlineContrastOpacityInactive": "45",
         "ShadowStrengthInactive": "200",
-        "WindowOutlineThickness": "2", "DrawTitleBarSeparator": "true"}
+        "WindowOutlineThickness": "1.5", "DrawTitleBarSeparator": "true"}
 for a in ("Active", "Inactive"):
     for k in ("ShowOutlineOnHover", "ShowOutlineOnPress", "ShowCloseOutlineOnHover", "ShowCloseOutlineOnPress",
               "ShowOutlineNormally", "ShowCloseOutlineNormally"):
