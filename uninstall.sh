@@ -37,11 +37,37 @@ if [[ -f "$STATE/greeter.conf.path" ]]; then
     ok "Login screen background restored"
 fi
 
+# boot menu + splash: put back the original colors and wallpaper (not the whole limine.conf: kernel
+# updates rewrite its entries), the original splash theme, then rebuild the initramfs
+if [[ -f /usr/local/bin/archipel-boot-sync ]]; then
+    sudo python3 -I - <<'EOF'
+import os, re, shutil
+for f in ("/boot/limine.conf", "/boot/limine/limine.conf", "/efi/limine.conf"):
+    o = f + ".archipel-orig"
+    if os.path.isfile(f) and os.path.isfile(o):
+        cur, orig = open(f).read(), open(o).read()
+        for m in re.finditer(r"(?m)^((?:backdrop|term_\w+|interface_\w+_color(?:_bright)?):[ \t]*)(\S*)[ \t]*$", orig):
+            cur = re.sub(rf"(?m)^{re.escape(m.group(1))}\S*[ \t]*$", lambda _: m.group(1) + m.group(2), cur)
+        open(f, "w").write(cur); os.remove(o)
+        w = re.search(r"(?m)^wallpaper:\s*boot\(\):(/\S+)$", cur)
+        if w:
+            dst = os.path.join(os.path.dirname(f), w.group(1).lstrip("/"))
+            if os.path.exists(dst + ".archipel-orig"):
+                shutil.move(dst + ".archipel-orig", dst)
+EOF
+    if [[ -f "$STATE/plymouthd.conf.orig" ]]; then
+        sudo cp "$STATE/plymouthd.conf.orig" /etc/plymouth/plymouthd.conf
+        sudo systemctl stop archipel-initramfs.timer 2>/dev/null
+        if [[ -x /usr/bin/limine-mkinitcpio ]]; then sudo limine-mkinitcpio >/dev/null 2>&1; else sudo mkinitcpio -P >/dev/null 2>&1; fi
+    fi
+    ok "Boot menu + splash restored"
+fi
+
 # system files (pacman hook for Millennium, geoclue config, login image folder)
 if [[ -f "$STATE/system-files.txt" ]]; then
     while read -r f; do
         case "$f" in
-            /usr/local/share/archipel-login) sudo rm -rf -- "$f" ;;   # the only folder we create
+            /usr/local/share/archipel-login|/usr/share/plymouth/themes/archipel) sudo rm -rf -- "$f" ;;   # folders we create
             /*) sudo rm -f -- "$f" ;;
         esac
     done < <(sort -u "$STATE/system-files.txt"); ok "System files removed"

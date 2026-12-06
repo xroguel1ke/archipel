@@ -82,7 +82,7 @@ AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
 # ---------------------------------------------------------------- choices
 OPTS=(OPT_PANEL OPT_DESKTOP OPT_SCREENS OPT_WALLS OPT_STYLE OPT_ICONS OPT_ROUNDED OPT_KITTY OPT_STARSHIP OPT_FASTFETCH
       OPT_FISH OPT_DEFSHELL OPT_DEFTERM OPT_DISCORD OPT_EQUIBOP OPT_EQUIBOPAUTO OPT_SPICE OPT_SPOTPORT OPT_STEAM
-      OPT_MILLONLY OPT_CLAUDE OPT_AUTOSTART WEATHER)
+      OPT_MILLONLY OPT_CLAUDE OPT_AUTOSTART OPT_BOOT OPT_ALACRITTY WEATHER)
 for v in "${OPTS[@]}"; do printf -v "$v" 0; done
 WEATHER="auto"; OTHERS=""
 
@@ -115,6 +115,8 @@ else
     ask TERM "Terminal" "kitty, fish, Starship, fastfetch – kitty and fish become your defaults" y
     OPT_APPS=0; (( ${#APPS[@]} )) && { al=$(printf ', %s' "${APPS[@]}"); ask APPS "Apps" "theme ${al:2}" y; }
     OPT_PANEL=$OPT_DESK; OPT_DESKTOP=$OPT_DESK; OPT_SCREENS=$OPT_DESK; OPT_WALLS=1; OPT_AUTOSTART=1
+    OPT_BOOT=$OPT_DESK                                              # boot menu + splash follow the theme
+    (( OPT_TERM )) && have alacritty && OPT_ALACRITTY=1             # distro tools that always open Alacritty
     OPT_STYLE=$OPT_LOOK; OPT_ICONS=$OPT_LOOK; OPT_ROUNDED=$OPT_LOOK
     OPT_KITTY=$OPT_TERM; OPT_STARSHIP=$OPT_TERM; OPT_FASTFETCH=$OPT_TERM; OPT_FISH=$OPT_TERM; OPT_DEFTERM=$OPT_TERM
     (( OPT_TERM )) && [[ "$(getent passwd "$USER" | cut -d: -f7)" != */fish ]] && OPT_DEFSHELL=1
@@ -160,6 +162,7 @@ PATHS=(
   .config/systemd/user/default.target.wants/archipel-guard.path
   .local/share/icons/hicolor/scalable/apps/archipel.svg
   .config/xdg-terminals.list .config/environment.d/50-archipel.conf
+  .config/alacritty/alacritty.toml .config/alacritty/archipel.toml .config/MangoHud/MangoHud.conf
   .config/systemd/user/archipel-daynight.timer .config/systemd/user/archipel-daynight.service
   .config/systemd/user/timers.target.wants/archipel-daynight.timer
   .local/bin/archipel-brave-tabs .config/systemd/user/archipel-brave-tabs.path
@@ -565,6 +568,53 @@ fi
 mkdir -p "$HOME/.config/systemd/user"
 cp "$REPO/share/systemd/archipel-guard."{path,service} "$REPO/share/systemd/archipel-daynight."{timer,service} "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload && systemctl --user enable archipel-guard.path >/dev/null 2>&1 && systemctl --user restart archipel-guard.path
+
+# Alacritty: same colors as kitty (CachyOS Hello and some tools always open Alacritty)
+if (( OPT_ALACRITTY )); then
+    python3 - <<'EOF'
+import os, re
+f = os.path.expanduser("~/.config/alacritty/alacritty.toml")
+os.makedirs(os.path.dirname(f), exist_ok=True)
+s = open(f).read() if os.path.exists(f) else ""
+if "archipel.toml" not in s:
+    out, skip = [], False
+    for line in s.split("\n"):
+        if re.match(r"^\s*\[", line):
+            skip = bool(re.match(r"^\s*\[colors", line))   # own color tables would override the import
+        if not skip:
+            out.append(line)
+    s = "\n".join(out)
+    imp = 'import = ["~/.config/alacritty/archipel.toml"]'
+    if re.search(r"(?m)^\[general\]\s*$", s):
+        s = re.sub(r"(?m)^\[general\]\s*$", "[general]\n" + imp, s, count=1)
+    else:
+        s = "[general]\n" + imp + "\n\n" + s
+    open(f, "w").write(s.rstrip("\n") + "\n")
+EOF
+    ok "Alacritty"
+fi
+
+# Boot menu (Limine) + boot splash (Plymouth) follow the theme: a small root helper, allowed via sudo
+if (( OPT_BOOT )); then
+    HELPER=/usr/local/bin/archipel-boot-sync
+    if (( QUICK )) && cmp -s "$REPO/share/system/archipel-boot-sync" "$HELPER" && [[ -f /etc/sudoers.d/archipel-boot ]]; then
+        ok "Boot menu + splash"
+    elif sudo test -f /boot/limine.conf -o -f /boot/limine/limine.conf -o -d /usr/share/plymouth/themes/cachyos; then
+        sudo install -m755 -o root -g root "$REPO/share/system/archipel-boot-sync" "$HELPER"
+        SR=$(mktemp); echo "$USER ALL=(root) NOPASSWD: $HELPER" > "$SR"
+        if sudo visudo -cqf "$SR"; then sudo install -m440 -o root -g root "$SR" /etc/sudoers.d/archipel-boot; fi
+        rm -f "$SR"
+        printf '%s\n' "$HELPER" /etc/sudoers.d/archipel-boot >> "$STATE/system-files.txt"
+        if [[ -d /usr/share/plymouth/themes/cachyos && -f /etc/plymouth/plymouthd.conf ]]; then
+            [[ -f "$STATE/plymouthd.conf.orig" ]] || sudo cat /etc/plymouth/plymouthd.conf > "$STATE/plymouthd.conf.orig"
+            sudo kwriteconfig6 --file /etc/plymouth/plymouthd.conf --group Daemon --key Theme archipel
+            echo /usr/share/plymouth/themes/archipel >> "$STATE/system-files.txt"
+        fi
+        ok "Boot menu + splash (the splash changes with the next boot after a short rebuild)"
+    else
+        warn "No Limine boot menu or CachyOS splash found – skipped"
+    fi
+fi
 
 # Autostart
 mkdir -p "$HOME/.config/autostart"

@@ -21,9 +21,9 @@ A few questions come first (Enter = yes), then it runs on its own:
 
 | Question | Sets up |
 |---|---|
-| **Desktop** | Island panel (replaces your panels, pinned apps stay), desktop widgets, lock and login screen follow the wallpaper |
+| **Desktop** | Island panel (replaces your panels, pinned apps stay), desktop widgets; lock screen, login screen, boot menu (Limine) and boot splash (Plymouth) follow the theme |
 | **Look** | Klassy window decoration, Darkly application style, icons with matching folder colors, rounded corners |
-| **Terminal** | kitty, fish, Starship, fastfetch; kitty and fish become the defaults |
+| **Terminal** | kitty, fish, Starship, fastfetch; kitty and fish become the defaults, Alacritty gets the same colors |
 | **Apps** | Themes what it finds: Discord (Vesktop/Equibop/Vencord), Spotify (Spicetify), Steam (Millennium) |
 | **Spotify** | Debug port for live color changes (see *Security*) |
 | **Weather** | `auto`, a city name, or `off` |
@@ -53,7 +53,7 @@ automatic; the gear holds the desktop widgets and the weather location.
 archipel wallpaper <image>        # set a wallpaper (and its colors)
 archipel style <name>             # neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
 archipel mode light|dark|auto     # force light or dark; auto = the wallpaper decides
-archipel daynight on|off          # light while the sun is up, dark at night
+archipel daynight on|off          # light while the sun is up, dark at night (switches to the light/dark wallpaper pair)
 archipel tint on|off              # tinted or neutral surfaces
 archipel auto on|off              # colors from the wallpaper, or the fixed palette
 archipel widget <name> on|off     # visualizer, sysinfo, clock
@@ -74,7 +74,12 @@ archipel doctor                   # check what is active, missing or changed
   the active tab stands out.
 - **After updates:** Spotify updates remove the patch (`spicetify backup apply`); KDE updates can
   break the rounded corners (a login check offers a rebuild).
-- **Own wallpapers:** drop them into `~/Pictures/Wallpapers`.
+- **Own wallpapers:** drop them into `~/Pictures/Wallpapers`. Name a pair `name-light` / `name-dark`
+  (or `-day` / `-night`) and the day/night automatic switches between them.
+- **Boot menu and splash:** a small helper (`/usr/local/bin/archipel-boot-sync`, allowed via sudo)
+  copies the colors into `limine.conf` (color lines only) and an Archipel splash theme. The splash
+  lives in the initramfs, so it is rebuilt in the background 10 minutes after the colors settle.
+- **MangoHud** (if you use it) picks up the theme colors when a game starts.
 - **Languages:** the widgets follow the system language (en, de, es, fr, it, pt, ru). Translations
   live in `po/`; run `po/build.sh` after editing.
 

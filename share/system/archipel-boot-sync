@@ -1,0 +1,133 @@
+#!/usr/bin/python3 -I
+"""Archipel: boot menu (Limine) and boot splash (Plymouth) in the theme colors.
+
+Runs as root via a sudo rule that allows only this file (/etc/sudoers.d/archipel-boot).
+It never processes images itself: the user's theme tool prepares everything in
+~/.local/share/archipel/boot/new; this helper only checks it strictly and copies it:
+  - colors.json: fixed keys, hex values only -> the matching color lines in limine.conf
+  - wallpaper.png -> /boot/limine-theme/wallpaper.png
+  - splash/*.png (fixed names) -> /usr/share/plymouth/themes/archipel, then an initramfs
+    rebuild in the background 10 minutes later (the splash lives inside the initramfs)
+"""
+import filecmp, json, os, pwd, re, shutil, subprocess, sys
+
+user = os.environ.get("SUDO_USER") or ""
+if os.geteuid() != 0 or not user or user == "root":
+    sys.exit("run via sudo by the desktop user")
+home = pwd.getpwnam(user).pw_dir
+STAGE = os.path.join(home, ".local/share/archipel/boot/new")
+LIMINE = next((f for f in ("/boot/limine.conf", "/boot/limine/limine.conf", "/efi/limine.conf") if os.path.isfile(f)), None)
+PLY_SRC = "/usr/share/plymouth/themes/cachyos"
+PLY = "/usr/share/plymouth/themes/archipel"
+HEX = re.compile(r"[0-9a-f]{6}|[0-9a-f]{8}")
+KEYS = {"backdrop", "term_background", "term_foreground", "term_background_bright", "term_foreground_bright",
+        "term_palette", "term_palette_bright", "interface_branding_color", "interface_help_color",
+        "interface_help_color_bright", "splash_bg", "splash_fg", "splash_bar"}
+SPLASH = re.compile(r"(throbber|animation)-\d{4}\.png")
+MAXIMG = 25 * 1024 * 1024
+done = []
+
+def safe_file(path, limit=MAXIMG):
+    """A regular file owned by the user (no symlink), not too big, a real PNG."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if not os.path.isfile(path) or os.path.islink(path) or st.st_uid != pwd.getpwnam(user).pw_uid or st.st_size > limit:
+        return False
+    with open(path, "rb") as f:
+        return f.read(8) == b"\x89PNG\r\n\x1a\n"
+
+try:
+    raw = json.load(open(os.path.join(STAGE, "colors.json")))
+except Exception:
+    sys.exit("no staged colors")
+c = {}
+for k, v in raw.items():
+    if k not in KEYS or not isinstance(v, str):
+        sys.exit(f"unexpected key {k!r}")
+    parts = v.split(";")
+    if not all(HEX.fullmatch(x) for x in parts) or (len(parts) != 8 and k.startswith("term_palette")) \
+            or (len(parts) != 1 and not k.startswith("term_palette")):
+        sys.exit(f"bad value for {k}")
+    c[k] = v
+
+# ---- Limine
+if LIMINE:
+    enrolled = False
+    try:
+        enrolled = re.search(r"^\s*ENABLE_ENROLL_LIMINE_CONFIG\s*=\s*\"?yes", open("/etc/default/limine").read(), re.M | re.I)
+    except OSError:
+        pass
+    if enrolled:
+        done.append("limine skipped (config is enrolled for secure boot)")
+    else:
+        txt = open(LIMINE).read()
+        new = txt
+        for k in KEYS:
+            if k in c and not k.startswith("splash"):
+                new = re.sub(rf"(?m)^({k}:[ \t]*)\S*[ \t]*$", lambda m: m.group(1) + c[k], new)
+        if new != txt:
+            if not os.path.exists(LIMINE + ".archipel-orig"):
+                shutil.copy2(LIMINE, LIMINE + ".archipel-orig")
+            tmp = LIMINE + ".archipel-new"
+            open(tmp, "w").write(new)
+            os.replace(tmp, LIMINE)
+            done.append("limine colors")
+        m = re.search(r"(?m)^wallpaper:\s*boot\(\):(/\S+)$", new)
+        wp = os.path.join(STAGE, "wallpaper.png")
+        if m and safe_file(wp):
+            dst = os.path.join(os.path.dirname(LIMINE), m.group(1).lstrip("/"))
+            if os.path.isdir(os.path.dirname(dst)) and not (os.path.exists(dst) and filecmp.cmp(wp, dst, shallow=False)):
+                if not os.path.exists(dst + ".archipel-orig") and os.path.exists(dst):
+                    shutil.copy2(dst, dst + ".archipel-orig")
+                shutil.copyfile(wp, dst + ".new")
+                os.replace(dst + ".new", dst)
+                done.append("limine wallpaper")
+
+# ---- Plymouth (only if the theme was activated by the installer)
+def plymouth_active():
+    try:
+        return re.search(r"(?m)^\s*Theme\s*=\s*archipel\s*$", open("/etc/plymouth/plymouthd.conf").read())
+    except OSError:
+        return False
+
+if os.path.isdir(PLY_SRC) and plymouth_active():
+    os.makedirs(PLY, exist_ok=True)
+    changed = False
+    for f in os.listdir(PLY_SRC):                     # the rest of the CachyOS theme as it is
+        if f.endswith(".png") and not os.path.exists(os.path.join(PLY, f)):
+            shutil.copy2(os.path.join(PLY_SRC, f), os.path.join(PLY, f)); changed = True
+    sd = os.path.join(STAGE, "splash")
+    for f in sorted(os.listdir(sd)) if os.path.isdir(sd) else []:
+        src = os.path.join(sd, f)
+        if SPLASH.fullmatch(f) and safe_file(src, 512 * 1024):
+            dst = os.path.join(PLY, f)
+            if not (os.path.exists(dst) and filecmp.cmp(src, dst, shallow=False)):
+                shutil.copyfile(src, dst); changed = True
+    conf = open(os.path.join(PLY_SRC, "cachyos.plymouth")).read()
+    conf = re.sub(r"(?m)^Name=.*$", "Name=Archipel", conf)
+    conf = re.sub(r"(?m)^ImageDir=.*$", f"ImageDir={PLY}", conf)
+    conf = re.sub(r"(?m)^Background(Start|End)Color=.*$", lambda m: f"Background{m.group(1)}Color=0x{c['splash_bg']}", conf)
+    conf = re.sub(r"(?m)^ProgressBarBackgroundColor=.*$", f"ProgressBarBackgroundColor=0x{c['splash_bar']}", conf)
+    conf = re.sub(r"(?m)^ProgressBarForegroundColor=.*$", f"ProgressBarForegroundColor=0x{c['splash_fg']}", conf)
+    conf = re.sub(r"(?m)^UseFirmwareBackground=.*$", "UseFirmwareBackground=false", conf)
+    pf = os.path.join(PLY, "archipel.plymouth")
+    if not os.path.exists(pf) or open(pf).read() != conf:
+        open(pf, "w").write(conf); changed = True
+    if changed:
+        build = "/usr/bin/limine-mkinitcpio" if os.path.exists("/usr/bin/limine-mkinitcpio") else "/usr/bin/mkinitcpio -P"
+        unit = "archipel-initramfs"
+        active = subprocess.run(["systemctl", "is-active", "--quiet", unit + ".service"]).returncode == 0
+        if active:      # a rebuild is running right now: it repeats once when it is done
+            open("/run/archipel-rebuild", "w").close()
+        else:
+            subprocess.run(["systemctl", "stop", unit + ".timer"], stderr=subprocess.DEVNULL)
+            subprocess.run(["systemctl", "reset-failed", unit + ".service", unit + ".timer"], stderr=subprocess.DEVNULL)
+            subprocess.run(["systemd-run", "--quiet", f"--unit={unit}", "--on-active=600", "--timer-property=AccuracySec=60",
+                            "--property=Nice=19", "--property=IOSchedulingClass=idle", "/bin/sh", "-c",
+                            f"while :; do rm -f /run/archipel-rebuild; {build}; [ -e /run/archipel-rebuild ] || break; done"],
+                           check=False)
+        done.append("splash (initramfs rebuild in 10 min)")
+
+print(", ".join(done) or "nothing changed")
