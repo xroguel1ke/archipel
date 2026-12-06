@@ -1,8 +1,9 @@
 [Unit]
-Description=Archipel: watch for light/dark switches made in KDE
+Description=Archipel: watch for light/dark switches made in KDE and for displaced desktop widgets
 
 [Path]
 PathChanged=%h/.config/kdeglobals
+PathChanged=%h/.config/plasma-org.kde.plasma.desktop-appletsrc
 
 [Install]
 WantedBy=default.target

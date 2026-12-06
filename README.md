@@ -126,6 +126,9 @@ archipel weather auto       # weather location: auto (GeoClue) or e.g. `archipel
 - **Light/dark switched in KDE** (System Settings, quick settings, day/night): a KDE global theme
   resets colors, application style, window decoration and Plasma style. Archipel notices this within
   a few seconds, switches itself to light or dark accordingly and restores the rest.
+- **Desktop widgets that slid away:** Plasma sometimes re-arranges desktop widgets on its own (after
+  a restart or a screen change). Archipel remembers where they belong and puts them back within a
+  few seconds; `archipel widgets-fix` does it by hand. A single widget you move yourself stays there.
 - **Brave** can't be themed by a script; with Theme *QT* it follows the KDE colors on its own.
   With Darkly installed, `archipel-brave-tabs` darkens Brave's tab strip so the active tab stands
   out (strength: `FACTOR` in `~/.local/bin/archipel-brave-tabs`; restart Brave after a theme change).

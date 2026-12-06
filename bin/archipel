@@ -10,6 +10,7 @@
   archipel weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
   archipel style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
   archipel mode auto|light|dark  force light or dark (auto: the wallpaper decides; a new wallpaper resets it)
+  archipel widgets-fix         put desktop widgets back that Plasma moved away (also done automatically)
   archipel status              state as JSON (for the switcher)
 """
 import colorsys, glob, hashlib, json, os, re, shutil, subprocess, sys, threading, time
@@ -1011,6 +1012,11 @@ def cmd_apply(args):
     # the previewed wallpaper behind the saved colors
     end_preview(st)
     restore_look()
+    if os.environ.get("ARCHIPEL_LOGIN"):
+        try:
+            widgets_check()
+        except Exception:
+            pass
     only = None
     if not args and os.environ.get("ARCHIPEL_LOGIN"):
         sig = f"{DATA}/generated/applied.sig"
@@ -1058,9 +1064,14 @@ def cmd_mode(args):
     cmd_apply([])
 
 def cmd_guard(args):
-    """Runs whenever kdeglobals changes (archipel-guard.path). If light/dark was switched in KDE
+    """Runs whenever kdeglobals or the Plasma widget config changes (archipel-guard.path).
+    Puts displaced desktop widgets back (widgets_check). If light/dark was switched in KDE
     (System Settings, quick settings, day/night) the color scheme is no longer ours: follow that
     switch with the Archipel theme and restore everything the global theme reset."""
+    try:
+        widgets_check()
+    except Exception as e:
+        print(f"  ! widgets: {e}", file=sys.stderr)
     if _kread("kdeglobals", ["General"], "ColorScheme") in ("ArchipelA", "ArchipelB"):
         restore_look()
         return
@@ -1176,6 +1187,94 @@ def cmd_widget(args):
         cur = f"{DATA}/generated/current.json"
         if os.path.exists(cur):
             t_plasma_widgets(json.load(open(cur)))  # Farben für neu angelegte Visualizer
+
+# ---- desktop widgets that slid away
+# Plasma sometimes re-arranges desktop widgets on its own (after a plasmashell restart or a screen
+# change): each one is pushed away from its place by about its own size. Widget geometry cannot be
+# set from a script, so the known-good places ("home") are remembered per desktop and screen size,
+# and displaced widgets are removed and re-added there with their settings.
+WIDGET_HOME = f"{DATA}/widget-home.json"
+
+def _widgets_now():
+    js = ('var T=%s, out=[]; desktops().forEach(function(d){ if (d.screen < 0) return; var g=screenGeometry(d.screen);'
+          ' d.widgets().forEach(function(w){ if (T.indexOf(w.type) < 0) return; var r=w.geometry;'
+          ' out.push({k: d.id+":"+g.width+"x"+g.height, id: w.id, type: w.type, x: r.x, y: r.y, w: r.width, h: r.height}); }); });'
+          ' print(JSON.stringify(out));') % json.dumps(sorted(WIDGETS.values()))
+    r = plasma_script(js)
+    try:
+        ws = json.loads(r.stdout.strip())
+    except Exception:
+        return None
+    by = {}
+    for w in sorted(ws, key=lambda w: (w["type"], w["x"], w["y"])):
+        by.setdefault(w.pop("k"), []).append(w)
+    return by
+
+def _plasma_age():
+    r = run("ps", "-o", "etimes=", "-C", "plasmashell")
+    try:
+        return min(int(x) for x in r.stdout.split())
+    except Exception:
+        return 1e9
+
+def widgets_check(force=False):
+    """Remember where the desktop widgets are; put them back when Plasma displaced them.
+    A single widget moved while Plasma has been running for a while = moved by hand -> new home."""
+    import fcntl
+    lock = open(f"{DATA}/widgets.lock", "w")
+    try:   # never two repairs at once (guard service + manual call)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    try:   # cheap pre-check: nothing to do while the saved geometry lines are unchanged
+        geo = hashlib.md5("".join(l for l in open(f"{HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc")
+                                  if l.startswith("ItemGeometries")).encode()).hexdigest()
+    except OSError:
+        return
+    try:
+        home = json.load(open(WIDGET_HOME))
+    except Exception:
+        home = {}
+    if not force and home.get("_geo") == geo:
+        return
+    now = _widgets_now()
+    if now is None:
+        return
+    fix = {}
+    for k, ws in now.items():
+        hs = home.get(k)
+        if not hs or [h["type"] for h in hs] != [w["type"] for w in ws]:
+            home[k] = [{x: w[x] for x in ("type", "x", "y", "w", "h")} for w in ws]   # new / toggled: this is home
+            continue
+        moved = [(w, h) for w, h in zip(ws, hs) if abs(w["x"] - h["x"]) > 8 or abs(w["y"] - h["y"]) > 8]
+        if moved and (force or len(moved) > 1 or _plasma_age() < 120):
+            fix.update({str(w["id"]): h for w, h in moved})
+        else:
+            home[k] = [{x: w[x] for x in ("type", "x", "y", "w", "h")} for w in ws]
+    if fix:
+        plasma_script('var F=%s, todo=[]; desktops().forEach(function(d){ d.widgets().forEach(function(w){ var h=F[w.id]; if (!h) return;'
+                      ' w.currentConfigGroup=["General"]; var c={}; w.configKeys.forEach(function(k){ c[k]=w.readConfig(k); });'
+                      ' todo.push({d: d, t: w.type, h: h, c: c}); w.remove(); }); });'
+                      ' todo.forEach(function(o){ var n=o.d.addWidget(o.t, o.h.x, o.h.y, o.h.w, o.h.h); if (!n) return;'
+                      ' n.currentConfigGroup=["General"]; for (var k in o.c) n.writeConfig(k, o.c[k]); });' % json.dumps(fix))
+        with open(f"{DATA}/archipel.log", "a") as lf:
+            lf.write(f"{time.strftime('%H:%M:%S')} widgets: {len(fix)} displaced, put back\n")
+        time.sleep(1.5)
+        after = _widgets_now() or {}
+        for k, ws in after.items():   # whatever Plasma snapped them to is the reference from now on
+            home[k] = [{x: w[x] for x in ("type", "x", "y", "w", "h")} for w in ws]
+        cur = f"{DATA}/generated/current.json"
+        if os.path.exists(cur):
+            t_plasma_widgets(json.load(open(cur)))
+        geo = None   # the file is rewritten by Plasma in a moment: look once more on the next change
+    home["_geo"] = geo
+    json.dump(home, open(WIDGET_HOME, "w"), indent=1)
+    return len(fix)
+
+def cmd_widgets_fix(args):
+    """archipel widgets-fix   put the desktop widgets back to their remembered places"""
+    n = widgets_check(force=True)
+    print(f"  {n or 0} widget(s) put back")
 
 def clock_location(lat, lon, name):
     """Weather location for the desktop clock and the panel weather widget."""
@@ -1316,7 +1415,7 @@ def main():
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
      "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style,
-     "mode": cmd_mode, "guard": cmd_guard}[cmd](args)
+     "mode": cmd_mode, "guard": cmd_guard, "widgets-fix": cmd_widgets_fix}[cmd](args)
 
 if __name__ == "__main__":
     main()

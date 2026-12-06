@@ -533,7 +533,7 @@ fi
 # Light/dark switched in KDE itself (System Settings, quick settings): follow it, restore the look
 mkdir -p "$HOME/.config/systemd/user"
 cp "$REPO/share/systemd/archipel-guard."{path,service} "$HOME/.config/systemd/user/"
-systemctl --user daemon-reload && systemctl --user enable --now archipel-guard.path >/dev/null 2>&1
+systemctl --user daemon-reload && systemctl --user enable archipel-guard.path >/dev/null 2>&1 && systemctl --user restart archipel-guard.path
 
 # Autostart
 mkdir -p "$HOME/.config/autostart"
