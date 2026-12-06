@@ -37,7 +37,7 @@ PlasmoidItem {
         return walls.filter(w => f === "" || w.toLowerCase().split("/").pop().includes(f));
     }
 
-    Plasmoid.icon: "color-management-symbolic"
+    Plasmoid.icon: "archipel"
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: false
     fullRepresentation: Item { Layout.maximumWidth: 1; Layout.maximumHeight: 1 }
@@ -51,6 +51,55 @@ PlasmoidItem {
     }
     toolTipMainText: i18n("Wallpaper & Colors")
     toolTipSubText: "Meta+Space"
+
+    // ---- building blocks of the switcher: one look for every control
+    // pill-shaped toggle
+    component Chip: Rectangle {
+        id: chip
+        property alias text: chipLabel.text
+        property bool checked: false
+        property string tip: ""
+        signal clicked()
+        implicitWidth: chipLabel.implicitWidth + 28
+        implicitHeight: 30
+        radius: height / 2
+        opacity: enabled ? 1 : 0.4
+        readonly property color hl: Kirigami.Theme.highlightColor
+        readonly property color fg: Kirigami.Theme.textColor
+        color: checked ? Qt.rgba(hl.r, hl.g, hl.b, chipMa.containsMouse ? 0.34 : 0.24)
+                       : Qt.rgba(fg.r, fg.g, fg.b, chipMa.containsMouse ? 0.13 : 0.07)
+        border.width: 1
+        border.color: checked ? Qt.rgba(hl.r, hl.g, hl.b, 0.9) : "transparent"
+        Behavior on color { ColorAnimation { duration: 120 } }
+        PC3.Label { id: chipLabel; anchors.centerIn: parent; opacity: chip.checked ? 1 : 0.8 }
+        MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.clicked() }
+        PC3.ToolTip { text: chip.tip; visible: chip.tip !== "" && chipMa.containsMouse }
+    }
+    // round, single-colored icon button
+    component IconBtn: Rectangle {
+        id: ib
+        property string icon: ""
+        property string tip: ""
+        property bool checked: false
+        property int size: 30
+        signal clicked()
+        implicitWidth: size; implicitHeight: size
+        radius: size / 2
+        readonly property color hl: Kirigami.Theme.highlightColor
+        readonly property color fg: Kirigami.Theme.textColor
+        color: checked ? Qt.rgba(hl.r, hl.g, hl.b, 0.24) : Qt.rgba(fg.r, fg.g, fg.b, ibMa.containsMouse ? 0.13 : 0)
+        Behavior on color { ColorAnimation { duration: 120 } }
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: Kirigami.Units.iconSizes.small; height: width
+            source: ib.icon
+            isMask: true
+            color: Kirigami.Theme.textColor
+            opacity: ibMa.containsMouse || ib.checked ? 1 : 0.7
+        }
+        MouseArea { id: ibMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ib.clicked() }
+        PC3.ToolTip { text: ib.tip; visible: ib.tip !== "" && ibMa.containsMouse }
+    }
 
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     function exec(cmd) { busy = true; runner.connectSource(cmd); }
@@ -143,7 +192,7 @@ PlasmoidItem {
         id: deactivateTimer
         interval: 250
         onTriggered: {
-            if (cityField.activeFocus || hover.hovered || styleBox.popup.visible) return;
+            if (cityField.activeFocus || hover.hovered) return;
             root.open = false;
         }
     }
@@ -169,7 +218,7 @@ PlasmoidItem {
         onTriggered: {
             if (cityField.activeFocus || false) return;
             // only keep keyboard focus inside the switcher; never re-activate it (a click outside must close it)
-            if (root.open && !full.activeFocus && !cityField.activeFocus && !styleBox.popup.visible) full.forceActiveFocus();
+            if (root.open && !full.activeFocus && !cityField.activeFocus) full.forceActiveFocus();
         }
     }
 
@@ -209,7 +258,7 @@ PlasmoidItem {
             width: Kirigami.Units.iconSizes.small
             height: width
             opacity: parent.containsMouse || root.open ? 1 : 0.6
-            source: "/usr/share/icons/breeze-dark/actions/22/color-management-symbolic.svg"
+            source: Qt.resolvedUrl("../images/archipel-symbolic.svg")
             isMask: true
             color: Kirigami.Theme.textColor
             active: parent.containsMouse
@@ -250,7 +299,7 @@ PlasmoidItem {
             }
 
             width: Math.max(Kirigami.Units.gridUnit * 30, numItems * root.itemWidth)
-            readonly property int cardsHeight: root.wallWidth * 9 / 16 + root.pad * 3 + 40
+            readonly property int cardsHeight: root.wallWidth * 9 / 16 + 22
             height: col.implicitHeight
             focus: true
             HoverHandler { id: hover }
@@ -345,7 +394,6 @@ PlasmoidItem {
                         anchors.left: parent.left
                         anchors.leftMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: -12
                         focusPolicy: Qt.NoFocus
                         visible: view.count > 1
                         opacity: hover.hovered ? 0.9 : 0
@@ -360,7 +408,6 @@ PlasmoidItem {
                         anchors.right: parent.right
                         anchors.rightMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: -12
                         focusPolicy: Qt.NoFocus
                         visible: view.count > 1
                         opacity: hover.hovered ? 0.9 : 0
@@ -379,7 +426,7 @@ PlasmoidItem {
                         readonly property bool isActive: modelData === root.st.wallpaper
 
                         width: root.wallWidth + root.pad * 2
-                        height: img.height + label.height + root.pad * 2 + 4
+                        height: img.height + 16
                         z: PathView.z ?? 0
                         scale: isCurrent ? 1 : (PathView.onPath ? 0.8 : 0)
                         opacity: PathView.onPath ? 1 : 0
@@ -401,7 +448,7 @@ PlasmoidItem {
                         Rectangle {
                             id: img
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: root.pad
+                            y: 8
                             width: root.wallWidth
                             height: width * 9 / 16
                             radius: 16
@@ -423,7 +470,7 @@ PlasmoidItem {
                                 anchors.fill: parent
                                 radius: img.radius
                                 color: "transparent"
-                                border.width: card.isActive ? 3 : 0
+                                border.width: card.isActive ? 2 : 0
                                 border.color: Kirigami.Theme.highlightColor
                             }
                             Rectangle {
@@ -465,18 +512,6 @@ PlasmoidItem {
                             }
                         }
 
-                        PC3.Label {
-                            id: label
-                            anchors.top: img.bottom
-                            anchors.topMargin: 4
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: img.width - root.pad * 2
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: root.nice(card.modelData)
-                            font.weight: card.isCurrent ? Font.DemiBold : Font.Normal
-                        }
-
                         MouseArea {
                             id: ma
                             anchors.fill: img
@@ -498,23 +533,28 @@ PlasmoidItem {
                     }
                 }
 
-                // Suchleiste unten, wie im Caelestia-Launcher
+                // footer: search (only while typing) on the left, controls on the right
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    Layout.leftMargin: root.pad
-                    Layout.rightMargin: root.pad
-                    spacing: Kirigami.Units.smallSpacing
+                    Layout.preferredHeight: 38
+                    Layout.leftMargin: root.pad + 4
+                    Layout.rightMargin: root.pad + 4
+                    Layout.bottomMargin: 6
+                    spacing: Kirigami.Units.smallSpacing + 2
 
-                    // search appears only while typing
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        PC3.Label {
+                        // name of the centered wallpaper; typing searches
+                        Row {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.filter === ""
-                            text: i18n("Type to search · scroll or ← → wallpaper · ↑ ↓ style · click or Enter apply")
-                            opacity: 0.45
+                            spacing: Kirigami.Units.largeSpacing
+                            PC3.Label {
+                                text: root.shown.length ? root.nice(root.shown[view.currentIndex] || "") : ""
+                                font.weight: Font.DemiBold
+                            }
+                            PC3.Label { text: "\u2315  " + i18n("Type to search"); opacity: 0.4 }
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -530,87 +570,105 @@ PlasmoidItem {
                             }
                         }
                     }
-                    PC3.Switch {
-                        focusPolicy: Qt.NoFocus
-                        text: i18n("Colors from wallpaper")
-                        PC3.ToolTip { text: i18n("Off: the fixed Archipel palette, independent of the wallpaper") }
-                        checked: root.st.auto
-                        enabled: !root.busy
-                        onToggled: root.exec(root.cli + " auto " + (checked ? "on" : "off"))
-                    }
-                    PC3.ComboBox {
-                        focusPolicy: Qt.NoFocus
-                        id: styleBox
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                        popup.popupType: QQC2.Popup.Window   // own window: never clipped by the switcher
-                        model: root.st.styles || []
-                        textRole: "label"
-                        enabled: !root.busy && root.st.auto
-                        currentIndex: root.pendingStyle >= 0 ? root.pendingStyle : Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
-                        onActivated: index => { const it = (root.st.styles || [])[index]; if (it) root.exec(root.cli + " style " + it.id); }
-                        wheelEnabled: false
-                        WheelHandler {
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            enabled: styleBox.enabled
-                            onWheel: ev => full.wheelSteps(ev, root.styleStep)
-                        }
-                        PC3.ToolTip { text: i18n("Color style (scroll here or ↑ ↓)") }
-                    }
-                    PC3.Switch {
-                        focusPolicy: Qt.NoFocus
-                        text: i18n("Tint surfaces")
-                        checked: root.st.tint !== false
-                        enabled: !root.busy && root.st.auto
-                        onToggled: root.exec(root.cli + " tint " + (checked ? "on" : "off"))
-                        PC3.ToolTip { text: i18n("On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream.") }
-                    }
-                    PC3.ToolButton {
-                        focusPolicy: Qt.NoFocus
-                        icon.name: "configure"
-                        checkable: true
-                        checked: root.showSettings
-                        onToggled: root.showSettings = checked
-                        PC3.ToolTip { text: i18n("Desktop widgets") }
-                    }
-                    PC3.ToolButton {
-                        focusPolicy: Qt.NoFocus
-                        icon.name: "folder-open"
-                        onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
-                        PC3.ToolTip { text: i18n("Open wallpaper folder") }
-                    }
-                    PC3.ToolButton {
-                        focusPolicy: Qt.NoFocus
-                        icon.name: "window-close"
-                        onClicked: root.open = false
-                        PC3.ToolTip { text: i18n("Close (Esc)") }
-                    }
                     PC3.BusyIndicator {
                         running: root.busy; visible: root.busy
                         implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth
                     }
+                    Chip {
+                        text: i18n("Colors from wallpaper")
+                        tip: i18n("Off: the fixed Archipel palette, independent of the wallpaper")
+                        checked: root.st.auto
+                        enabled: !root.busy
+                        onClicked: root.exec(root.cli + " auto " + (checked ? "off" : "on"))
+                    }
+                    // color style: ‹ name › – click the arrows or scroll
+                    Rectangle {
+                        id: stylePill
+                        implicitHeight: 30
+                        implicitWidth: styleRow.implicitWidth + 8
+                        radius: 15
+                        enabled: !root.busy && root.st.auto
+                        opacity: enabled ? 1 : 0.4
+                        color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.07)
+                        readonly property int idx: root.pendingStyle >= 0 ? root.pendingStyle
+                            : Math.max(0, (root.st.styles || []).findIndex(s => s.id === (root.st.style || "neon")))
+                        Row {
+                            id: styleRow
+                            anchors.centerIn: parent
+                            IconBtn { size: 26; anchors.verticalCenter: parent.verticalCenter; icon: "go-previous-symbolic"; onClicked: root.styleStep(-1) }
+                            PC3.Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Kirigami.Units.gridUnit * 5.5
+                                horizontalAlignment: Text.AlignHCenter
+                                text: ((root.st.styles || [])[stylePill.idx] || {}).label || ""
+                            }
+                            IconBtn { size: 26; anchors.verticalCenter: parent.verticalCenter; icon: "go-next-symbolic"; onClicked: root.styleStep(1) }
+                        }
+                        HoverHandler { id: styleHover }
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            enabled: stylePill.enabled
+                            onWheel: ev => full.wheelSteps(ev, root.styleStep)
+                        }
+                        PC3.ToolTip { text: i18n("Color style (scroll here or ↑ ↓)"); visible: styleHover.hovered }
+                    }
+                    Chip {
+                        text: i18n("Tint surfaces")
+                        tip: i18n("On: backgrounds and panel take on a subtle tint of the wallpaper color (like Material You). Off: neutral dark grey or cream.")
+                        checked: root.st.tint !== false
+                        enabled: !root.busy && root.st.auto
+                        onClicked: root.exec(root.cli + " tint " + (checked ? "off" : "on"))
+                    }
+                    Chip {
+                        text: i18n("Light by day, dark at night")
+                        tip: i18n("Follows sunrise and sunset at your weather location. Off: the wallpaper decides between light and dark.")
+                        checked: root.st.daynight === true
+                        enabled: !root.busy && root.st.auto
+                        onClicked: root.exec(root.cli + " daynight " + (checked ? "off" : "on"))
+                    }
+                    Item { implicitWidth: 2 }
+                    IconBtn {
+                        icon: "configure-symbolic"
+                        tip: i18n("Desktop widgets")
+                        checked: root.showSettings
+                        onClicked: root.showSettings = !root.showSettings
+                    }
+                    IconBtn {
+                        icon: "document-open-folder-symbolic"
+                        tip: i18n("Open wallpaper folder")
+                        onClicked: root.exec("xdg-open " + root.q("@WALLDIR@"))
+                    }
+                    IconBtn {
+                        icon: "window-close-symbolic"
+                        tip: i18n("Close (Esc)")
+                        onClicked: root.open = false
+                    }
                 }
+                // second row (gear): desktop widgets and weather location
                 RowLayout {
                     visible: root.showSettings
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    Layout.leftMargin: root.pad
-                    Layout.rightMargin: root.pad
-                    spacing: Kirigami.Units.largeSpacing
-                    PC3.Label { text: i18n("Desktop widgets:"); opacity: 0.7 }
+                    Layout.preferredHeight: 38
+                    Layout.leftMargin: root.pad + 4
+                    Layout.rightMargin: root.pad + 4
+                    Layout.bottomMargin: 6
+                    spacing: Kirigami.Units.smallSpacing + 2
+                    Item { Layout.fillWidth: true }
+                    PC3.Label { text: i18n("Desktop widgets:"); opacity: 0.6 }
                     Repeater {
                         model: [{ id: "visualizer", label: i18n("Audio visualizer") },
                                 { id: "sysinfo", label: i18n("System info") },
                                 { id: "clock", label: i18n("Clock") }]
-                        delegate: PC3.Switch {
+                        delegate: Chip {
                             required property var modelData
                             text: modelData.label
                             checked: !root.st.widgets || root.st.widgets[modelData.id] !== false
                             enabled: !root.busy
-                            onToggled: root.exec(root.cli + " widget " + modelData.id + " " + (checked ? "on" : "off"))
+                            onClicked: root.exec(root.cli + " widget " + modelData.id + " " + (checked ? "off" : "on"))
                         }
                     }
-                    Kirigami.Separator { Layout.fillHeight: true; Layout.margins: 6 }
-                    PC3.Label { text: i18n("Weather:"); opacity: 0.7 }
+                    Item { implicitWidth: Kirigami.Units.largeSpacing }
+                    PC3.Label { text: i18n("Weather:"); opacity: 0.6 }
                     PC3.TextField {
                         id: cityField
                         Layout.preferredWidth: Kirigami.Units.gridUnit * 10
@@ -619,7 +677,6 @@ PlasmoidItem {
                         onAccepted: root.exec(root.cli + " weather " + (text.trim() === "" ? "auto" : root.q(text.trim())))
                         PC3.ToolTip { text: i18n("Empty + Enter = automatic location, or type a city and press Enter") }
                     }
-                    Item { Layout.fillWidth: true }
                 }
             }
             Component.onCompleted: full.forceActiveFocus()

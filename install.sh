@@ -3,6 +3,8 @@
 # Usage: ./install.sh             a few questions, then everything runs on its own
 #        ./install.sh --defaults  no questions (first run: defaults, later runs: your previous choices)
 #        ./install.sh --equibop   additionally install the Equibop Discord client
+#        ./install.sh --no-packages  install nothing with pacman/AUR (other distros: install the
+#                                 packages listed in the README yourself first; untested there)
 # Run again later to update: with the previous choices this is a quick run (no questions, no sudo,
 # your panel layout stays untouched).
 set -uo pipefail
@@ -10,11 +12,12 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
 STATE="$HOME/.local/share/archipel-kde"
 DATA="$HOME/.local/share/archipel"
-DEFAULTS=0; WANT_EQUIBOP=0
+DEFAULTS=0; WANT_EQUIBOP=0; NOPKG=0
 for a in "$@"; do case "$a" in
     --defaults) DEFAULTS=1 ;;
     --equibop)  WANT_EQUIBOP=1 ;;
-    -h|--help)  sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    --no-packages) NOPKG=1 ;;
+    -h|--help)  sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "Unknown option: $a (try --help)"; exit 1 ;;
 esac; done
 QUICK=0          # update of an existing install with the saved choices
@@ -31,7 +34,22 @@ die()  { printf '\n  %s✗%s %s\n' "$c_warn" "$c_off" "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 # also counts the -bin/-git builds of a package (e.g. darkly-bin for darkly): they conflict with
 # each other, so trying to install the plain AUR package next to them would only fail
-installed() { local v; for v in "$1" "$1-bin" "$1-git"; do pacman -Q "$v" >/dev/null 2>&1 && return 0; done; return 1; }
+installed() {
+    local v
+    if (( NOPKG )); then   # no package database to ask: look for what the package provides
+        case "$1" in
+            darkly)   compgen -G "/usr/lib*/qt6/plugins/styles/darkly*.so" >/dev/null || compgen -G "/usr/lib/*/qt6/plugins/styles/darkly*.so" >/dev/null ;;
+            klassy)   have klassy-settings ;;
+            kwin-effect-rounded-corners*) compgen -G "/usr/lib*/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners*" >/dev/null || compgen -G "/usr/lib/*/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners*" >/dev/null ;;
+            spicetify-cli) have spicetify ;;
+            millennium)    have millennium || [[ -d /usr/lib/millennium ]] ;;
+            sddm)          have sddm ;;
+            *)             have "$1" ;;
+        esac
+        return
+    fi
+    for v in "$1" "$1-bin" "$1-git"; do pacman -Q "$v" >/dev/null 2>&1 && return 0; done; return 1
+}
 
 # ask KEY "Label" "what it does" default(y/n)  -> sets OPT_KEY=1/0
 ask() {
@@ -50,12 +68,13 @@ printf '\n  %s╭─────────────────────
 printf   '  %s│%s  %sARCHIPEL%s  ·  wallpaper-driven KDE theme   %s│%s\n' "$c_acc" "$c_off" "$c_b" "$c_off" "$c_acc" "$c_off"
 printf   '  %s╰────────────────────────────────────────────╯%s\n\n' "$c_acc" "$c_off"
 [[ "$EUID" -eq 0 ]] && die "Please run as your normal user (not root)."
-have pacman || die "This installer supports Arch-based systems (pacman) only."
+(( NOPKG )) || have pacman || die "No pacman found. On other distros install the packages from the README yourself and use --no-packages."
 have plasmashell || die "KDE Plasma is not installed."
 PLASMA_VER=$(plasmashell --version 2>/dev/null | awk '{print $2}')
 [[ "${PLASMA_VER%%.*}" == 6 ]] || warn "Made for Plasma 6, found $PLASMA_VER – continuing anyway."
 AUR=""; for h in paru yay; do have $h && { AUR=$h; break; }; done
-[[ -z "$AUR" ]] && warn "No AUR helper (paru/yay): panel widgets, Klassy, Darkly, Spicetify and Millennium are skipped."
+(( NOPKG )) && AUR=""
+(( ! NOPKG )) && [[ -z "$AUR" ]] && warn "No AUR helper (paru/yay): panel widgets, Klassy, Darkly, Spicetify and Millennium are skipped."
 # the theme was called "Kitty Neon" before; its files and backup use the old names
 [[ -d "$HOME/.local/share/kitty-neon-kde" ]] && die "Old version (Kitty Neon) found. Remove it first:
     git -C \"$REPO\" checkout kitty-neon-final && \"$REPO/uninstall.sh\" && git -C \"$REPO\" checkout main"
@@ -139,6 +158,10 @@ PATHS=(
   .config/systemd/user/archipel-screens.service .config/systemd/user/default.target.wants/archipel-screens.path
   .config/systemd/user/archipel-guard.path .config/systemd/user/archipel-guard.service
   .config/systemd/user/default.target.wants/archipel-guard.path
+  .local/share/icons/hicolor/scalable/apps/archipel.svg
+  .config/xdg-terminals.list .config/environment.d/50-archipel.conf
+  .config/systemd/user/archipel-daynight.timer .config/systemd/user/archipel-daynight.service
+  .config/systemd/user/timers.target.wants/archipel-daynight.timer
   .local/bin/archipel-brave-tabs .config/systemd/user/archipel-brave-tabs.path
   .config/systemd/user/archipel-brave-tabs.service .config/systemd/user/default.target.wants/archipel-brave-tabs.path
   .local/share/Steam/millennium/themes/Adwaita-for-Steam .local/share/kwin/scripts/archipel-vizpause
@@ -152,7 +175,7 @@ if [[ ! -f "$STATE/backup.tar" ]]; then
     tar -cpf "$STATE/backup.tar" -C "$HOME" -T "$STATE/existed.txt" 2>/dev/null || true
     # icon themes are only removed if we created them
     for t in Reversal-pink Reversal-pink-dark; do [[ -e "$HOME/.local/share/icons/$t" ]] || echo ".local/share/icons/$t" >> "$STATE/missing.txt"; done
-    pacman -Qq | sort > "$STATE/packages-before.txt"
+    have pacman && pacman -Qq | sort > "$STATE/packages-before.txt"
     ok "Saved to $STATE"
 else
     ok "Keeping the backup from the first install"
@@ -161,6 +184,7 @@ for v in "${OPTS[@]}"; do printf '%s=%q\n' "$v" "${!v}"; done > "$STATE/options"
 
 # ---------------------------------------------------------------- packages
 pkg_repo() {  # install repo packages if missing
+    (( NOPKG )) && return 0
     local need=(); for p in "$@"; do installed "$p" || need+=("$p"); done
     (( ${#need[@]} )) || return 0
     sudo pacman -S --needed --noconfirm "${need[@]}" >/dev/null && NEWPKGS+=("${need[@]}") && ok "Installed ${need[*]}" \
@@ -168,6 +192,7 @@ pkg_repo() {  # install repo packages if missing
 }
 AURLOG="$STATE/aur-build.log"   # full paru/yay output, so failures can be diagnosed
 pkg_aur() {
+    (( NOPKG )) && return 0
     [[ -n "$AUR" ]] || { warn "Skipped (no AUR helper): $*"; return 1; }
     local need=(); for p in "$@"; do installed "$p" || need+=("$p"); done
     (( ${#need[@]} )) || return 0
@@ -210,7 +235,7 @@ if (( OPT_SPICE )); then
     pkg_aur spicetify-cli
 fi
 (( OPT_STEAM ))     && pkg_aur millennium
-(( ${#NEWPKGS[@]} )) || ok "Nothing new to install"
+if (( NOPKG )); then info "Skipped (--no-packages)"; else (( ${#NEWPKGS[@]} )) || ok "Nothing new to install"; fi
 
 # ---------------------------------------------------------------- files
 step "Files"
@@ -235,6 +260,7 @@ done
 # start menu logo template (CachyOS logo recolored per palette; only on CachyOS)
 CL=/usr/share/icons/hicolor/scalable/apps/org.cachyos.hello.svg
 [[ -f $CL ]] && sed -e 's/#0a8/@PURPLE@/g; s/#0cf/@ACCENT@/g; s/#0fc/@ACCENT2@/g; s/#008066/@BLUE@/g' "$CL" > "$DATA/templates/cachyos-cyber.svg"
+mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps"; cp "$REPO/share/logo/archipel.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/"
 ok "Theme tool, widgets, presets"
 
 # fonts (OFL, from the Google Fonts repository)
@@ -357,6 +383,11 @@ fi
 if (( OPT_DEFTERM )) && have kitty; then
     kwriteconfig6 --file kdeglobals --group General --key TerminalApplication kitty
     kwriteconfig6 --file kdeglobals --group General --key TerminalService kitty.desktop
+    # the same for everything outside KDE's own launchers: xdg-terminal-exec ("Terminal=true" entries
+    # started via gio, e.g. the update tray) and $TERMINAL (distro tools such as CachyOS Hello)
+    XT="$HOME/.config/xdg-terminals.list"
+    { echo kitty.desktop; grep -vxs 'kitty.desktop' "$XT"; } > "$XT.new"; mv "$XT.new" "$XT"
+    mkdir -p "$HOME/.config/environment.d"; echo 'TERMINAL=kitty' > "$HOME/.config/environment.d/50-archipel.conf"
     ok "kitty is the default terminal"
 fi
 
@@ -469,7 +500,7 @@ EOF
     fi
     ok "Steam (Millennium + Adwaita for Steam)"
     if [[ -n "$OTHERS" ]]; then
-        if (( OPT_MILLONLY )); then
+        if (( OPT_MILLONLY )) && have pacman; then
             RM=""; for h in $OTHERS; do RM+=" $h/.local/share/Steam/ubuntu12_64/libXtst.so.6 $h/.local/share/Steam/steamrt64/libXtst.so.6"; done
             printf '[Trigger]\nOperation = Install\nOperation = Upgrade\nType = Package\nTarget = millennium\n\n[Action]\nDescription = Millennium: only for %s\nWhen = PostTransaction\nExec = /usr/bin/rm -f%s\n' "$USER" "$RM" \
                 | sudo tee /etc/pacman.d/hooks/zz-archipel-millennium.hook >/dev/null
@@ -532,7 +563,7 @@ fi
 
 # Light/dark switched in KDE itself (System Settings, quick settings): follow it, restore the look
 mkdir -p "$HOME/.config/systemd/user"
-cp "$REPO/share/systemd/archipel-guard."{path,service} "$HOME/.config/systemd/user/"
+cp "$REPO/share/systemd/archipel-guard."{path,service} "$REPO/share/systemd/archipel-daynight."{timer,service} "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload && systemctl --user enable archipel-guard.path >/dev/null 2>&1 && systemctl --user restart archipel-guard.path
 
 # Autostart

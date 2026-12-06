@@ -79,3 +79,12 @@ msgstr "авто (ваше местоположение)"
 
 msgid "Empty + Enter = automatic location, or type a city and press Enter"
 msgstr "Пусто + Enter = автоопределение, или введите город и нажмите Enter"
+
+msgid "Light by day, dark at night"
+msgstr "Днём светлая, ночью тёмная"
+
+msgid "Follows sunrise and sunset at your weather location. Off: the wallpaper decides between light and dark."
+msgstr "Следует за восходом и закатом в месте, выбранном для погоды. Выключено: светлую или тёмную тему определяют обои."
+
+msgid "Type to search"
+msgstr "Введите для поиска"

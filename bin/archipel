@@ -10,6 +10,8 @@
   archipel weather auto|CITY|on|off  weather location: auto (GeoClue) or a fixed city
   archipel style NAME          color style: neon, tonalspot, vibrant, expressive, fruitsalad, rainbow, neutral, monochrome
   archipel mode auto|light|dark  force light or dark (auto: the wallpaper decides; a new wallpaper resets it)
+  archipel daynight on|off     light while the sun is up at your weather location, dark at night
+  archipel doctor              check the installation: what is active, missing or changed
   archipel widgets-fix         put desktop widgets back that Plasma moved away (also done automatically)
   archipel status              state as JSON (for the switcher)
 """
@@ -75,6 +77,43 @@ def run(*cmd, **kw):
 def plasma_script(js):
     return run("qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js)
 
+# ---------------------------------------------------------------- light / dark
+POSFILE = f"{DATA}/position.json"   # last known weather location, for sunrise / sunset
+
+def sun_is_up(lat, lon, t=None):
+    """Sun above the horizon? (NOAA approximation, good to a few minutes)"""
+    import math
+    t = t or time.time()
+    u = time.gmtime(t)
+    g = 2 * math.pi / 365 * (u.tm_yday - 1)
+    eqt = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    dec = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g)
+           - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    la = math.radians(lat)
+    ch = math.cos(math.radians(90.833)) / (math.cos(la) * math.cos(dec)) - math.tan(la) * math.tan(dec)
+    if ch >= 1:
+        return False    # polar night
+    if ch <= -1:
+        return True     # midnight sun
+    half = 4 * math.degrees(math.acos(ch))            # half the day length in minutes
+    noon = 720 - 4 * lon - eqt                        # solar noon, minutes UTC
+    m = u.tm_hour * 60 + u.tm_min
+    return abs((m - noon + 720) % 1440 - 720) < half
+
+def day_phase():
+    """'light' while the sun is up at the weather location, else 'dark' (no location: 7:00-19:00)."""
+    try:
+        lat, lon = json.load(open(POSFILE))
+        return "light" if sun_is_up(lat, lon) else "dark"
+    except Exception:
+        return "light" if 7 <= time.localtime().tm_hour < 19 else "dark"
+
+def forced_mode(st):
+    """Mode that overrides the wallpaper's own brightness: day/night automatic, or a fixed mode."""
+    if st.get("daynight"):
+        return day_phase()
+    return st.get("mode") if st.get("mode") in ("light", "dark") else None
+
 # ---------------------------------------------------------------- Palette aus Bild
 def palette_from_image(path, forced=True):
     """forced=False ignores a light/dark mode set via `archipel mode` / a KDE light-dark switch."""
@@ -95,8 +134,8 @@ def palette_from_image(path, forced=True):
         lum += 0.2126 * r / 255 + 0.7152 * g / 255 + 0.0722 * b / 255
     lum /= len(px)
     mode = "light" if lum > 0.62 else "dark"
-    if forced and load_state().get("mode") in ("light", "dark"):
-        mode = load_state()["mode"]
+    if forced and forced_mode(load_state()):
+        mode = forced_mode(load_state())
     smooth = [bins[i - 1] * 0.5 + bins[i] + bins[(i + 1) % 36] * 0.5 for i in range(36)]
     order = sorted(range(36), key=lambda i: -smooth[i])
     if smooth[order[0]] < 1:
@@ -942,6 +981,7 @@ BACKGROUND = []   # threads started by targets (KDE: portal/GTK reload), joined 
 def applied_signature():
     """Everything a full apply depends on: if unchanged since the last full apply, login can skip it."""
     st = {k: v for k, v in load_state().items() if k not in ("weather", "widgets")}
+    st["_forced"] = forced_mode(st)
     files = [os.path.realpath(sys.argv[0]), st.get("wallpaper") or ""] + sorted(glob.glob(f"{DATA}/palettes/*.json"))
     mt = [os.path.getmtime(f) if f and os.path.exists(f) else 0 for f in files]
     scheme = run("kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme")
@@ -1060,7 +1100,37 @@ def cmd_mode(args):
         st["mode"] = args[0]
     else:
         st.pop("mode", None)
+    st["daynight"] = False
     save_state(st)
+    run("systemctl", "--user", "disable", "--now", "archipel-daynight.timer")
+    cmd_apply([])
+
+def cmd_daynight(args):
+    """archipel daynight on|off|toggle   light while the sun is up, dark at night (tick: called by the timer)"""
+    st = load_state()
+    if args[:1] == ["tick"]:
+        if not (st.get("daynight") and st.get("auto") and st.get("wallpaper")):
+            return
+        try:
+            cur = json.load(open(f"{DATA}/generated/current.json")).get("mode", "dark")
+        except Exception:
+            cur = None
+        if cur == day_phase():
+            return
+        import fcntl
+        lockf = open(f"{DATA}/run.lock", "w")
+        fcntl.flock(lockf, fcntl.LOCK_EX)
+        with open(f"{DATA}/archipel.log", "a") as lf:
+            lf.write(f"{time.strftime('%H:%M:%S')} daynight: now {day_phase()}\n")
+        cmd_apply([])
+        return
+    mode = args[0] if args else "toggle"
+    st["daynight"] = (not st.get("daynight")) if mode == "toggle" else (mode == "on")
+    st.pop("mode", None)
+    save_state(st)
+    r = run("systemctl", "--user", "enable" if st["daynight"] else "disable", "--now", "archipel-daynight.timer")
+    if st["daynight"] and (not r or r.returncode):
+        print("  ! archipel-daynight.timer is not installed – re-run the installer", file=sys.stderr)
     cmd_apply([])
 
 def cmd_guard(args):
@@ -1086,11 +1156,115 @@ def cmd_guard(args):
     except ValueError:
         mode = "dark"
     st = load_state()
-    st["mode"] = mode
-    save_state(st)
+    if not st.get("daynight"):   # with the day/night automatic on, the sun decides – only restore the theme
+        st["mode"] = mode
+        save_state(st)
     with open(f"{DATA}/archipel.log", "a") as lf:
         lf.write(f"{time.strftime('%H:%M:%S')} guard: KDE switched to {mode}\n")
     cmd_apply([])
+
+def cmd_doctor(args):
+    """archipel doctor   check the installation and say what is active, missing or changed"""
+    G, Y, R, D, O = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[0m"
+    bad = [0]
+    def line(ok, text, hint="", warn=False):
+        if not ok and not warn:
+            bad[0] += 1
+        mark = f"{G}✓{O}" if ok else (f"{Y}!{O}" if warn else f"{R}✗{O}")
+        print(f"   {mark} {text}" + (f"  {D}{hint}{O}" if hint and not ok else ""))
+    def head(t):
+        print(f"\n \033[1m{t}{O}")
+    def unit(u):
+        r = run("systemctl", "--user", "is-active", u)
+        return bool(r) and r.stdout.strip() in ("active", "waiting")
+    try:
+        opt = dict(l.strip().split("=", 1) for l in open(f"{HOME}/.local/share/archipel-kde/options") if "=" in l)
+    except OSError:
+        opt = {}
+    want = lambda k: opt.get(k) == "1"
+    st = load_state()
+    fix = "run 'archipel apply'"
+
+    head("State")
+    wp = st.get("wallpaper") or ""
+    line(bool(wp) and os.path.exists(wp), f"Wallpaper: {os.path.basename(wp) or 'none'}", "file is missing – pick a wallpaper (Meta+Space)")
+    fm = forced_mode(st)
+    how = ("day/night automatic" + ("" if os.path.exists(POSFILE) else " (no location yet: 7:00–19:00)")) if st.get("daynight") \
+        else ("forced" if fm else "from the wallpaper")
+    try:
+        cur = json.load(open(f"{DATA}/generated/current.json"))
+    except Exception:
+        cur = {}
+    line(True, f"Mode: {cur.get('mode', '?')} ({how}) · style: {st.get('style', DEFAULT_STYLE)} · colors: {'wallpaper' if st.get('auto') else st.get('palette')}")
+    line(bool(opt), "Installer choices saved", "re-run ./install.sh once so updates and repairs know what you chose", warn=True)
+
+    head("KDE")
+    line(bool(run("pgrep", "-x", "plasmashell").stdout.strip()), "Plasma is running")
+    line(_kread("kdeglobals", ["General"], "ColorScheme") in ("ArchipelA", "ArchipelB"), "Color scheme", fix)
+    line(_kread("plasmarc", ["Theme"], "name") == "archipel", "Plasma style", fix)
+    line(_kread("kdeglobals", ["Icons"], "Theme").startswith("Archipel-") or not want("OPT_ICONS"), "Icon theme", fix)
+    if want("OPT_STYLE"):
+        line(_kread("kdeglobals", ["KDE"], "widgetStyle") == "Darkly", "Application style Darkly", fix)
+        line(_kread("kwinrc", ["org.kde.kdecoration2"], "library") == "org.kde.klassy", "Window decoration Klassy", fix)
+    if want("OPT_ROUNDED"):
+        line(_kread("kwinrc", ["Plugins"], "kwin4_effect_shapecornersEnabled") == "true", "Rounded corners effect", "re-run ./install.sh")
+
+    head("Background services")
+    line(unit("archipel-guard.path"), "Guard (KDE light/dark switches, displaced widgets)", "re-run ./install.sh")
+    if want("OPT_SCREENS"):
+        line(unit("archipel-screens.path"), "Lock + login screen follow the wallpaper", "re-run ./install.sh")
+    if want("OPT_STYLE"):
+        line(unit("archipel-brave-tabs.path"), "Brave tab strip contrast", "re-run ./install.sh")
+    if st.get("daynight"):
+        line(unit("archipel-daynight.timer"), "Day/night timer", "run 'archipel daynight on'")
+    line(os.path.exists(f"{HOME}/.config/autostart/archipel.desktop"), "Re-apply after login", "re-run ./install.sh")
+
+    head("Widgets")
+    for pl in ("switcher", "sysinfo", "clock", "weather"):
+        line(os.path.isdir(f"{HOME}/.local/share/plasma/plasmoids/archipel.{pl}"), f"archipel.{pl} installed", "re-run ./install.sh")
+    now = _widgets_now()
+    if now is None:
+        line(False, "Desktop widgets", "Plasma did not answer", warn=True)
+    else:
+        have = [w["type"] for ws in now.values() for w in ws]
+        for name, t in WIDGETS.items():
+            if st.get("widgets", {}).get(name, True) and want("OPT_DESKTOP"):
+                line(t in have, f"Desktop widget: {name}", f"run 'archipel widget {name} on'")
+        try:
+            home = json.load(open(WIDGET_HOME))
+        except Exception:
+            home = {}
+        off = sum(1 for k, ws in now.items() for w, h in zip(ws, home.get(k, []))
+                  if w["type"] == h["type"] and (abs(w["x"] - h["x"]) > 8 or abs(w["y"] - h["y"]) > 8))
+        line(not off, "Desktop widgets are where they belong", "run 'archipel widgets-fix'")
+
+    head("Apps")
+    def has(f, text):
+        try:
+            return text in open(f).read()
+        except OSError:
+            return False
+    if want("OPT_KITTY") or os.path.exists(f"{HOME}/.config/kitty/kitty.conf"):
+        line(has(f"{HOME}/.config/kitty/kitty.conf", "archipel-colors.conf"), "kitty includes the Archipel colors", "add 'include archipel-colors.conf' to kitty.conf")
+    if want("OPT_FASTFETCH"):
+        line(has(f"{HOME}/.config/fastfetch/config.jsonc", "archipel-logo"), "fastfetch", fix)
+    if want("OPT_STARSHIP"):
+        line(has(f"{HOME}/.config/starship.toml", "[palettes."), "Starship palette", "re-run ./install.sh")
+    if want("OPT_DISCORD") or want("OPT_EQUIBOP"):
+        cl = [c for c in ("vesktop", "equibop", "Vencord", "Equicord") if os.path.isdir(f"{HOME}/.config/{c}")]
+        for c in cl:
+            line(os.path.exists(f"{HOME}/.config/{c}/themes/archipel.theme.css") and has(f"{HOME}/.config/{c}/settings/settings.json", "archipel.theme.css"),
+                 f"Discord theme ({c})", "enable 'archipel.theme.css' in Settings → Themes")
+    if want("OPT_SPICE"):
+        line(has(f"{HOME}/.config/spicetify/config-xpui.ini", "Archipel"), "Spotify: Spicetify theme selected", "re-run ./install.sh")
+        xp = spotify_xpui() if "spotify_xpui" in globals() else None
+        if xp:
+            line(os.path.isdir(xp) and os.path.exists(f"{xp}/colors.css"), "Spotify is patched", "run 'spicetify backup apply' (Spotify updates remove the patch)")
+    if want("OPT_STEAM"):
+        line(has(f"{HOME}/.config/millennium/config.json", '"activeTheme": "Adwaita-for-Steam"'), "Steam: Adwaita for Steam active",
+             "select it in Steam → Millennium → Themes")
+    print(f"\n   {G}Everything looks fine.{O}\n" if not bad[0] else f"\n   {R}{bad[0]} problem(s){O} – see the hints above.\n")
+    sys.exit(1 if bad[0] else 0)
 
 def cmd_wallpaper(args):
     st = load_state()
@@ -1278,6 +1452,10 @@ def cmd_widgets_fix(args):
 
 def clock_location(lat, lon, name):
     """Weather location for the desktop clock and the panel weather widget."""
+    try:
+        json.dump([lat, lon], open(POSFILE, "w"))   # also used by the day/night automatic
+    except OSError:
+        pass
     plasma_script(f'desktops().concat(panels()).forEach(function(d){{ d.widgets().forEach(function(w){{ '
                   f'if (w.type=="archipel.clock" || w.type=="archipel.weather"){{ '
                   f'w.currentConfigGroup=["General"]; w.writeConfig("latitude", {lat}); w.writeConfig("longitude", {lon}); '
@@ -1391,7 +1569,8 @@ def main():
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
-    if cmd not in ("status", "guard"):
+    quiet = cmd in ("status", "guard", "doctor") or (cmd, args[:1]) == ("daynight", ["tick"])
+    if not quiet:
         try:
             os.makedirs(DATA, exist_ok=True)
             lp = f"{DATA}/archipel.log"
@@ -1401,7 +1580,7 @@ def main():
                 lf.write(f"{time.strftime('%H:%M:%S')} {cmd} {' '.join(args)}\n")
         except Exception:
             pass
-    if cmd not in ("status", "_spotify-wait", "guard"):
+    if not quiet and cmd != "_spotify-wait":
         os.makedirs(DATA, exist_ok=True)
         # Jede Anfrage bekommt eine Nummer; eine wartende Vorschau, die inzwischen überholt wurde, entfällt.
         ticket = f"{os.getpid()}-{time.time()}"
@@ -1415,7 +1594,7 @@ def main():
     {"apply": cmd_apply, "wallpaper": cmd_wallpaper, "auto": cmd_auto, "status": cmd_status,
      "_spotify-wait": cmd_spotify_wait,
      "preview": cmd_preview, "revert": cmd_revert, "tint": cmd_tint, "widget": cmd_widget, "weather": cmd_weather, "style": cmd_style,
-     "mode": cmd_mode, "guard": cmd_guard, "widgets-fix": cmd_widgets_fix}[cmd](args)
+     "mode": cmd_mode, "guard": cmd_guard, "widgets-fix": cmd_widgets_fix, "daynight": cmd_daynight, "doctor": cmd_doctor}[cmd](args)
 
 if __name__ == "__main__":
     main()

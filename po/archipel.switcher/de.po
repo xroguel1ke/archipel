@@ -79,3 +79,12 @@ msgstr "automatisch (dein Standort)"
 
 msgid "Empty + Enter = automatic location, or type a city and press Enter"
 msgstr "Leer + Enter = automatischer Standort, oder Stadt eingeben und Enter drücken"
+
+msgid "Light by day, dark at night"
+msgstr "Tagsüber hell, nachts dunkel"
+
+msgid "Follows sunrise and sunset at your weather location. Off: the wallpaper decides between light and dark."
+msgstr "Folgt Sonnenauf- und -untergang an deinem Wetter-Standort. Aus: der Hintergrund entscheidet zwischen hell und dunkel."
+
+msgid "Type to search"
+msgstr "Tippen zum Suchen"

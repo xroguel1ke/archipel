@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <defs>
+    <linearGradient id="land" gradientUnits="userSpaceOnUse" x1="8" y1="14" x2="56" y2="40">
+      <stop offset="0" stop-color="#ff7ab8"/>
+      <stop offset="1" stop-color="#9b6bff"/>
+    </linearGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="6" y1="0" x2="58" y2="0">
+      <stop offset="0" stop-color="#9b6bff"/>
+      <stop offset="1" stop-color="#4cc9f0"/>
+    </linearGradient>
+  </defs>
+  <!-- three islands -->
+  <path fill="url(#land)" d="M3 38a8 8 0 0 1 16 0z M22 38a11 23 0 0 1 22 0z M47 38a7 12 0 0 1 14 0z"/>
+  <!-- their reflection on the water -->
+  <g fill="none" stroke="url(#sea)" stroke-width="4" stroke-linecap="round">
+    <path d="M5 46h54"/>
+    <path d="M15 53h34" opacity=".7"/>
+    <path d="M25 60h14" opacity=".45"/>
+  </g>
+</svg>

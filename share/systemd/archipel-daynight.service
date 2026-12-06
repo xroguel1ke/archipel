@@ -1,0 +1,6 @@
+[Unit]
+Description=Archipel: light by day, dark at night
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/archipel daynight tick

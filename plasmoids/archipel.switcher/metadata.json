@@ -3,7 +3,7 @@
     "Id": "archipel.switcher",
     "Name": "Archipel Wallpaper",
     "Description": "Switch wallpaper and color scheme",
-    "Icon": "preferences-desktop-wallpaper",
+    "Icon": "archipel",
     "Category": "Appearance",
     "License": "GPL",
     "Version": "1.0",
