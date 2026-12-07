@@ -1603,6 +1603,9 @@ def cmd_doctor(args):
                  "systemctl --user restart elephant archipel-walker")
     if want("OPT_KITTY") or os.path.exists(f"{HOME}/.config/kitty/kitty.conf"):
         line(has(f"{HOME}/.config/kitty/kitty.conf", "archipel-colors.conf"), "kitty includes the Archipel colors", "add 'include archipel-colors.conf' to kitty.conf")
+    if want("OPT_DEFTERM"):
+        line(bool(shutil.which("xdg-terminal-exec")) and has(f"{HOME}/.config/xdg-terminals.list", "kitty.desktop"),
+             "kitty is the terminal for non-KDE launchers (e.g. the update tray)", "sudo pacman -S xdg-terminal-exec, then re-run ./install.sh")
     if want("OPT_FASTFETCH"):
         line(has(f"{HOME}/.config/fastfetch/config.jsonc", "archipel-logo"), "fastfetch", fix)
     if want("OPT_STARSHIP"):
