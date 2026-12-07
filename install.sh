@@ -151,6 +151,8 @@ PATHS=(
   .config/vesktop/themes/archipel.theme.css .config/equibop/themes/archipel.theme.css
   .config/autostart/archipel.desktop .config/autostart/kde-plugin-check.desktop
   .config/autostart/equibop-minimized.desktop .config/autostart/vesktop-minimized.desktop
+  .config/equibop/userAssets/tray .config/equibop/userAssets/trayUnread
+  .config/vesktop/userAssets/tray .config/vesktop/userAssets/trayUnread
   .config/gtk-3.0/settings.ini .config/gtk-4.0/settings.ini .config/gtk-3.0/colors.css .config/gtk-4.0/colors.css
   .claude/settings.json
   .local/share/archipel .local/share/color-schemes/ArchipelA.colors .local/share/color-schemes/ArchipelB.colors
@@ -528,8 +530,16 @@ json.dump(d, open(f, "w"), indent=2)
 EOF
     fi
 }
+discord_tray() {  # client dir name: the tray shows a pixmap, not a theme icon -> the theme's Discord icon as user asset
+    local svg="$HOME/.local/share/icons/Reversal-pink/apps/scalable/discord.svg" u="$HOME/.config/$1/userAssets"
+    [[ -f "$svg" ]] && have rsvg-convert || return 0
+    mkdir -p "$u"
+    [[ -e "$u/tray" ]] || rsvg-convert -w 256 -h 256 "$svg" -o "$u/tray"
+    [[ -e "$u/trayUnread" ]] || { have magick && magick "$u/tray" -fill '#f23f43' -draw 'circle 206,206 206,166' "png:$u/trayUnread"; } \
+        || cp "$u/tray" "$u/trayUnread"
+}
 if (( OPT_EQUIBOP )) && installed equibop; then
-    discord_enable equibop
+    discord_enable equibop; discord_tray equibop
     if (( OPT_EQUIBOPAUTO )); then
         mkdir -p "$HOME/.config/autostart"
         printf '[Desktop Entry]\nType=Application\nName=Equibop (minimized)\nExec=equibop --start-minimized\nX-KDE-autostart-phase=2\n' > "$HOME/.config/autostart/equibop-minimized.desktop"
@@ -541,7 +551,7 @@ if (( OPT_EQUIBOP )) && installed equibop; then
     (( QUICK )) || TODO+=("Equibop: start it once and log in.")
 fi
 if (( OPT_DISCORD )); then
-    DC=(); for c in vesktop equibop Vencord Equicord; do [[ -d "$HOME/.config/$c" ]] && { discord_enable "$c"; DC+=("$c"); }; done
+    DC=(); for c in vesktop equibop Vencord Equicord; do [[ -d "$HOME/.config/$c" ]] && { discord_enable "$c"; [[ $c == equibop || $c == vesktop ]] && discord_tray "$c"; DC+=("$c"); }; done
     (( ${#DC[@]} )) && ok "Discord theme (${DC[*]})" || warn "No Discord client config found – start your client once and re-run the installer."
 fi
 
