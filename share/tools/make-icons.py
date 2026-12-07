@@ -86,6 +86,13 @@ def main():
         for t in ("Reversal-pink", "Reversal-pink-dark"):
             patch_theme(f"{ICONS}/{t}")
 
+        # Discord clients without their own icon in Reversal (Equibop, Vesktop) get the normal Discord icon
+        apps = f"{ICONS}/Reversal-pink/apps/scalable"
+        if os.path.exists(f"{apps}/discord.svg"):
+            for name in ("equibop", "vesktop", "dev.vencord.Vesktop", "io.github.equicord.equibop"):
+                if not os.path.lexists(f"{apps}/{name}.svg"):
+                    os.symlink("discord.svg", f"{apps}/{name}.svg")
+
         # recolorable Steam tray icon
         steam_src = f"{ICONS}/Reversal-pink/status/16/steam_tray_mono.svg"
         steam_svg = None
