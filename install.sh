@@ -465,10 +465,14 @@ rm -rf "$HOME/.cache/plasma_theme_"*.kcache "$HOME/.cache/ksvg-elements"
 plasma-apply-desktoptheme archipel >/dev/null 2>&1 && ok "Plasma style"
 if (( OPT_ROUNDED )) && installed kwin-effect-rounded-corners-git; then
     kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled true
-    # rounds every window, also apps that draw their own title bar (Brave, Steam …); same radius as Klassy, no outline lines
-    for kv in Size=12 InactiveCornerRadius=12 Inclusions=steam IncludeNormalWindows=true IncludeDialogs=true \
-              ActiveOutlineThickness=0 InactiveOutlineThickness=0 ActiveSecondOutlineThickness=0 InactiveSecondOutlineThickness=0 \
-              ActiveOuterOutlineThickness=0 InactiveOuterOutlineThickness=0; do
+    # Same radius as Klassy, no outline lines of its own (the active ones are OutlineThickness, SecondOutlineThickness,
+    # OuterOutlineThickness – without them the effect draws a black and a grey line inside every active window).
+    # Klassy rounds its windows itself, outline included; the effect on top of it would cut that outline off in the
+    # corners, so with Klassy it only rounds apps that draw their own title bar (Steam). Without Klassy: every window.
+    ALL=true; [[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library)" == org.kde.klassy ]] && ALL=false
+    for kv in Size=12 InactiveCornerRadius=12 Inclusions=steam IncludeNormalWindows=$ALL IncludeDialogs=$ALL \
+              OutlineThickness=0 InactiveOutlineThickness=0 SecondOutlineThickness=0 InactiveSecondOutlineThickness=0 \
+              OuterOutlineThickness=0 InactiveOuterOutlineThickness=0; do
         kwriteconfig6 --file kwinrc --group Round-Corners --key "${kv%%=*}" "${kv#*=}"; done
     "$HOME/.local/bin/kde-plugin-check" --mark >/dev/null
     ok "Rounded corners"
