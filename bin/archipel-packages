@@ -5,4 +5,22 @@
 # Pressed again while open: close it (Esc and a click outside end the process themselves).
 pkill -f '^walker -t archipel-packages' && exit 0
 export GDK_DEBUG=no-portals GTK_A11Y=none   # no portal/a11y services inside the private bus (they would linger)
+
+# Without the portal GTK takes its settings from ~/.config/gtk-4.0/settings.ini, where KDE writes
+# gtk-xft-dpi for X11 apps (192 at 200 % scaling). On Wayland that doubles the already scaled text,
+# so the package search looked twice as large as the launcher. Give it a config folder that is
+# ~/.config except for a settings.ini without that line.
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+RUN="${XDG_RUNTIME_DIR:-/tmp}/archipel-packages-config"
+rm -rf "$RUN" && mkdir -p "$RUN/gtk-4.0" || exit 1
+for e in "$CFG"/* "$CFG"/.[!.]*; do
+    [ -e "$e" ] && [ "${e##*/}" != gtk-4.0 ] && ln -s "$e" "$RUN/"
+done
+if [ -d "$CFG/gtk-4.0" ]; then
+    for e in "$CFG/gtk-4.0"/*; do
+        [ -e "$e" ] && [ "${e##*/}" != settings.ini ] && ln -s "$e" "$RUN/gtk-4.0/"
+    done
+    [ -f "$CFG/gtk-4.0/settings.ini" ] && grep -v '^gtk-xft-dpi' "$CFG/gtk-4.0/settings.ini" > "$RUN/gtk-4.0/settings.ini"
+fi
+export XDG_CONFIG_HOME="$RUN"
 exec dbus-run-session -- walker -t archipel-packages -m archlinuxpkgs

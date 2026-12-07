@@ -66,7 +66,7 @@ if (@WANT_PANEL@) {
     c.writeConfig("autoFontAndSize", false);
     c.writeConfig("fontFamily", "Orbitron");
     c.writeConfig("fontWeight", 600);
-    c.writeConfig("fontSize", 14);
+    c.writeConfig("fontSize", 11);   // level with the tray icons
 
     // Panel Colorizer: islands normally, flat bar when a window is maximized
     var pc = p.addWidget("luisbocanegra.panel.colorizer");
