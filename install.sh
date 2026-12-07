@@ -231,7 +231,7 @@ pkg_aur plasma6-applets-panel-colorizer plasma6-applets-plasmusic-toolbar plasma
 (( OPT_STARSHIP ))  && pkg_repo starship
 (( OPT_FASTFETCH )) && pkg_repo fastfetch
 (( OPT_FISH ))      && pkg_repo fish starship zoxide fzf fd bat
-(( OPT_DEFTERM ))   && pkg_repo kitty
+(( OPT_DEFTERM ))   && pkg_repo kitty xdg-terminal-exec   # without it gio ignores xdg-terminals.list and picks Konsole
 if (( OPT_EQUIBOP )); then   # prebuilt repo package where available (CachyOS), else the AUR binary
     if installed equibop; then :; elif pacman -Si equibop >/dev/null 2>&1; then pkg_repo equibop; else pkg_aur equibop-bin; fi
 fi
