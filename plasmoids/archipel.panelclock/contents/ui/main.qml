@@ -32,7 +32,7 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         id: compact
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-        // 0.30 of the panel thickness: level with the tray icons (14 px in a 46 px panel)
+        // 0.38 of the panel thickness (17-18 px in a 46 px panel)
         readonly property real thickness: vertical ? width : height
         Layout.minimumWidth: vertical ? 0 : label.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
@@ -46,7 +46,7 @@ PlasmoidItem {
             text: Qt.formatTime(root.now, Qt.locale().timeFormat(Locale.ShortFormat).replace(/:ss|\.ss/, ""))
             font.family: "Orbitron"
             font.weight: Font.DemiBold
-            font.pixelSize: Math.max(8, Math.round(compact.thickness * 0.30))
+            font.pixelSize: Math.max(8, Math.round(compact.thickness * 0.38))
             color: Kirigami.Theme.textColor
         }
     }
