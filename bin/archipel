@@ -1570,7 +1570,7 @@ def cmd_doctor(args):
         line(bool(r) and r.returncode == 0, "Boot menu + splash follow the theme", "re-run ./install.sh (needs its sudo rule)")
 
     head("Widgets")
-    for pl in ("switcher", "sysinfo", "clock", "weather"):
+    for pl in ("switcher", "sysinfo", "clock", "weather", "panelclock"):
         line(os.path.isdir(f"{HOME}/.local/share/plasma/plasmoids/archipel.{pl}"), f"archipel.{pl} installed", "re-run ./install.sh")
     now = _widgets_now()
     if now is None:

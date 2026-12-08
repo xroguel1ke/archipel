@@ -158,6 +158,7 @@ PATHS=(
   .local/share/archipel .local/share/color-schemes/ArchipelA.colors .local/share/color-schemes/ArchipelB.colors
   .local/share/plasma/plasmoids/archipel.switcher .local/share/plasma/plasmoids/archipel.sysinfo
   .local/share/plasma/plasmoids/archipel.clock .local/share/plasma/plasmoids/archipel.weather .local/share/fonts/archipel
+  .local/share/plasma/plasmoids/archipel.panelclock
   .local/bin/archipel .local/bin/archipel-packages .local/bin/kde-plugin-check .local/state/kde-plugin-check.json
   .local/bin/archipel-screens .local/state/archipel-screens .config/systemd/user/archipel-screens.path
   .config/systemd/user/archipel-screens.service .config/systemd/user/default.target.wants/archipel-screens.path
@@ -771,6 +772,8 @@ if pgrep -u "$USER" -x plasmashell >/dev/null; then
                  -e "s|@WANT_DESKTOP@|$([[ $OPT_DESKTOP == 1 ]] && echo true || echo false)|" "$REPO/share/layout.js")
         qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$JS" >/dev/null && ok "Panel and desktop layout"
     fi
+    # older installs: KDE's clock with a fixed size (tiny on large 4K screens) -> archipel.panelclock
+    (( OPT_PANEL )) && qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$REPO/share/panelclock-migrate.js")" >/dev/null 2>&1
     "$HOME/.local/bin/archipel" apply >/dev/null 2>&1 && ok "Colors"
     if (( ! QUICK )); then
         W=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local/share/archipel/state.json'))).get('wallpaper',''))")

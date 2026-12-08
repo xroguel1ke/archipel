@@ -1,0 +1,18 @@
+{
+  "KPlugin": {
+    "Id": "archipel.panelclock",
+    "Name": "Archipel Panel Clock",
+    "Description": "Panel clock that keeps the same size on every screen, whatever its resolution or scale",
+    "Icon": "preferences-system-time",
+    "Category": "Date and Time",
+    "License": "GPL",
+    "Version": "1.0",
+    "Authors": [
+      {
+        "Name": "xroguel1ke"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

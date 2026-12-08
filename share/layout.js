@@ -60,13 +60,8 @@ if (@WANT_PANEL@) {
         tray.writeConfig("shownItems", ["org.kde.plasma.battery"]);
         tray.writeConfig("hiddenItems", ["org.kde.plasma.brightness", "org.kde.plasma.keyboardlayout", "org.kde.plasma.mediacontroller"]);
     }
-    var c = p.addWidget("org.kde.plasma.digitalclock");
-    c.currentConfigGroup = ["Appearance"];
-    c.writeConfig("showDate", false);
-    c.writeConfig("autoFontAndSize", false);
-    c.writeConfig("fontFamily", "Orbitron");
-    c.writeConfig("fontWeight", 600);
-    c.writeConfig("fontSize", 11);   // level with the tray icons
+    // own clock: KDE's digital clock sizes a fixed font by physical pixel density (tiny on a 4K TV)
+    p.addWidget("archipel.panelclock");
 
     // Panel Colorizer: islands normally, flat bar when a window is maximized
     var pc = p.addWidget("luisbocanegra.panel.colorizer");
