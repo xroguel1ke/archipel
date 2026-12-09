@@ -262,7 +262,8 @@ cp "$REPO/share/tools/"*.py "$DATA/tools/"
 STAGE=$(mktemp -d); WIDGETS_CHANGED=0
 cp -r "$REPO/plasmoids/"archipel.* "$STAGE/"
 sed -i "s|@HOME@|$HOME|g; s|@WALLDIR@|$WALLDIR|g" "$STAGE/archipel.switcher/contents/ui/main.qml"
-for pl in archipel.switcher archipel.sysinfo archipel.clock archipel.weather; do
+for d in "$STAGE"/archipel.*; do   # every widget in plasmoids/, so a new one is never left out
+    pl=${d##*/}
     diff -rq "$STAGE/$pl" "$HOME/.local/share/plasma/plasmoids/$pl" >/dev/null 2>&1 && continue
     WIDGETS_CHANGED=1; rm -rf "$HOME/.local/share/plasma/plasmoids/$pl"; cp -r "$STAGE/$pl" "$HOME/.local/share/plasma/plasmoids/"
 done
@@ -773,7 +774,9 @@ if pgrep -u "$USER" -x plasmashell >/dev/null; then
         qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$JS" >/dev/null && ok "Panel and desktop layout"
     fi
     # older installs: KDE's clock with a fixed size (tiny on large 4K screens) -> archipel.panelclock
-    (( OPT_PANEL )) && qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$REPO/share/panelclock-migrate.js")" >/dev/null 2>&1
+    # (only once the widget is installed: the script removes the old clock only if the new one could be added)
+    (( OPT_PANEL )) && [[ -f "$HOME/.local/share/plasma/plasmoids/archipel.panelclock/metadata.json" ]] \
+        && qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$REPO/share/panelclock-migrate.js")" >/dev/null 2>&1
     "$HOME/.local/bin/archipel" apply >/dev/null 2>&1 && ok "Colors"
     if (( ! QUICK )); then
         W=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.local/share/archipel/state.json'))).get('wallpaper',''))")
